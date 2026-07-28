@@ -1,0 +1,889 @@
+# Технічна архітектура
+
+## 1. Платформа
+
+| Параметр | Значення |
+|---|---|
+| Мінімальна версія iOS | **18.0** |
+| SDK / Xcode | iOS 26 SDK, Xcode 26 |
+| Swift language mode | **6** (`SWIFT_VERSION = 6.0`) |
+| Strict concurrency | `complete`, збірка без warning-ів |
+| UI | SwiftUI, `Observation` |
+| Combine | **не використовується** взагалі |
+| Тести | Swift Testing (`import Testing`) |
+| Залежності | жодних сторонніх |
+
+Обґрунтування версії — [ADR-01](#adr-01--мінімальна-версія-ios-180).
+
+---
+
+## 2. Шари й структура
+
+**Один Xcode-таргет, без SPM** — див. [ADR-12](#adr-12--один-таргет-на-кроках-019-обовязкова-міграція-на-spm-на-кроці-21).
+Шари виражені структурою папок і дисципліною, а не графом залежностей компілятора.
+
+Проєкт створений на `objectVersion = 77` із synchronized folder groups: папка на диску автоматично стає групою в Xcode.
+Достатньо створити структуру в терміналі — редагувати `project.pbxproj` не потрібно.
+
+```
+RestaurantReservation/
+├── App/                       ← Composition Root, AppRouter, RootTabView
+├── Domain/
+│   ├── ValueObjects/
+│   ├── Entities/
+│   ├── Services/              ← TableAllocation
+│   ├── Repositories/          ← лише протоколи
+│   └── Errors/
+├── Application/
+│   ├── UseCases/
+│   ├── ReadModels/            ← ReservationSummary, AvailabilityResult
+│   └── Environment/           ← DateProvider, ReservationIDGenerator
+├── Infrastructure/
+│   ├── InMemory/
+│   ├── JSON/                  ← DTO + декодування
+│   └── Resources/             ← restaurants.json
+├── Features/
+│   ├── RestaurantCatalog/
+│   │   ├── List/
+│   │   ├── Details/
+│   │   └── Routing/
+│   └── Reservations/
+│       ├── List/
+│       ├── Details/
+│       └── Routing/
+└── DesignSystem/
+    ├── Tokens/
+    ├── Components/
+    └── Modifiers/
+
+RestaurantReservationTests/
+├── Domain/
+├── Application/
+├── Infrastructure/
+├── Presentation/
+└── TestSupport/               ← білдери, стаби, фікстури
+```
+
+### Правила залежностей
+
+Ті самі, що були б при модулях, але тепер їх тримає дисципліна, а не компілятор.
+
+| Шар | Може посилатися на | Категорично не може |
+|---|---|---|
+| `Domain` | `Foundation` | будь-який інший шар |
+| `Application` | `Domain` | `Infrastructure`, `SwiftUI`, `Features` |
+| `Infrastructure` | `Domain` | `Application`, `SwiftUI`, `Features` |
+| `DesignSystem` | `SwiftUI` | `Domain`, `Application` |
+| `Features` | `Application`, `DesignSystem` | `Infrastructure`, інші `Features` |
+| `App` | усе | — |
+
+Два правила, які без модулів найлегше порушити, тому фіксуємо явно:
+
+**Фіча не інстанціює репозиторій.**
+Єдиний файл, де взагалі згадується `InMemoryReservationRepository`, — `App/CompositionRoot.swift`.
+
+**Фіча не звертається до іншої фічі й не тримає `AppRouter`.**
+Перехід «після бронювання показати бронювання» реалізований замиканням у залежностях фічі, розділ 7.
+
+### Ціна відмови від модулів і чим її компенсувати
+
+Втрачаються дві речі.
+
+**1. Компілятор більше не забороняє порушення шарів.**
+Компенсація — три механізми:
+
+- Структура папок 1:1 із шарами: файл у `Domain/`, що згадує `URLSession`, видно очима миттєво.
+- **Обов'язковий** build-phase скрипт-вартовий, що падає збіркою: `grep` по `Domain/` на заборонені токени (`SwiftUI`, `URLSession`, `UserDefaults`, `Date()`, `UUID()`, назви типів з `Infrastructure/`), і по `Features/` на згадки `Infrastructure`. Двадцять рядків shell, ловить 90% регресій. У CI — блокує злиття.
+- Правило код-рев'ю самому собі: перед комітом подивитись `git diff --name-only` і спитати, чи файл лежить у правильному шарі.
+
+Скрипт названо обов'язковим свідомо: без модулів це єдиний автоматичний захист меж, тож «опційний» тут дорівнює «відсутній».
+
+**2. `internal` перестає бути межею.**
+У межах одного таргету `internal` — це «весь проєкт», тож `Reservation.init` більше не захищений від виклику в обхід `Restaurant.reserve`.
+
+Компенсація — **capability token**, і це радше плюс, ніж мінус, бо техніка сама по собі варта вивчення:
+
+```
+// Restaurant.swift — і тільки цей файл може створити грант
+struct TableGrant {
+    let restaurantID: RestaurantID
+    let tableID: DiningTableID
+    fileprivate init(restaurantID: RestaurantID, tableID: DiningTableID) { ... }
+}
+
+// Reservation.swift
+init(id: ReservationID, grant: TableGrant, party: PartySize, slot: TimeSlot)
+```
+
+`TableGrant` можна створити лише всередині `Restaurant.swift`, бо його ініціалізатор `fileprivate`.
+Отже, `Reservation` неможливо сконструювати, не пройшовши через `Restaurant.reserve`, — інваріант захищений компілятором навіть без модулів.
+
+### Міграція на SPM — обов'язковий крок, а не опція
+
+Один таргет — рішення на час етапу навчання, не постійне.
+Вимога «продакшен великого продукту й великої команди» без модуляризації не виконується, тому міграція запланована як [крок 21](05-Development-Plan.md#крок-21--міграція-на-spm), одразу після того, як застосунок запрацює.
+
+Оскільки структура папок дотримана дослівно, перехід механічний: кожна папка стає таргетом, додаються `import`-и, і компілятор одразу показує всі місця, де дисципліна давала збій.
+Це заодно найчесніша перевірка того, наскільки чисто вийшли межі — об'єктивна, а не «на око».
+
+Обґрунтування час-обмеженості рішення — [ADR-12](#adr-12--один-таргет-на-кроках-019-обовязкова-міграція-на-spm-на-кроці-21).
+
+---
+
+## 3. Application-шар
+
+### Use cases: розділення команд і запитів
+
+| Тип | Use case | Повертає |
+|---|---|---|
+| Query | `GetRestaurantsUseCase` | `[Restaurant]` |
+| Query | `GetRestaurantAvailabilityUseCase` | `AvailabilityResult` |
+| Query | `GetReservationsUseCase` | `[ReservationSummary]` |
+| Query | `GetReservationDetailsUseCase` | `ReservationDetails` |
+| Command | `BookTableUseCase` | `Reservation` |
+| Command | `CancelReservationUseCase` | `Reservation` |
+
+Назви команд — доменний намір (`BookTable`, `CancelReservation`), а не CRUD (`CreateReservation`).
+Назви запитів — `Get`, а не `Load`: `Load` описує механіку доступу до даних, а не те, що потрібно викликачу.
+
+Кожен use case — протокол + одна реалізація:
+
+```
+protocol BookTableUseCase: Sendable {
+    func execute(_ command: BookTableCommand) async throws -> Reservation
+}
+
+struct DefaultBookTableUseCase: BookTableUseCase { ... }
+```
+
+Протокол потрібен не «щоб мокати», а щоб фіча залежала від контракту, оголошеного в Application, і компілювалася без реалізації.
+
+### Read models
+
+`Reservation` містить `restaurantID`, але екран списку показує **назву** ресторану.
+Об'єднання даних із двох агрегатів — робота Application-шару, не Presentation і не домену.
+
+```
+struct ReservationSummary: Sendable, Identifiable {
+    let reservation: Reservation
+    let restaurantName: String
+    let tableLabel: String
+    let restaurantTimeZone: TimeZone
+}
+```
+
+Presentation отримує готову модель читання й ніколи не робить join сам.
+
+### `AvailabilityResult`
+
+Екран деталей ресторану має показати, який столик буде виділено, **до** створення бронювання.
+
+```
+enum AvailabilityResult: Sendable {
+    case available(DiningTable)
+    case unavailable(ReservationError)
+}
+```
+
+Реалізація не дублює правила: домен виставляє `Restaurant.checkAvailability(...)`, а `Restaurant.reserve(...)` = `checkAvailability` + побудова `Reservation`.
+Одні правила, дві точки входу.
+
+### Абстракції оточення
+
+Живуть в Application, бо це не доменні поняття, а межа з зовнішнім світом.
+
+```
+protocol DateProvider: Sendable {
+    var now: Date { get }
+}
+
+protocol ReservationIDGenerator: Sendable {
+    func next() -> ReservationID
+}
+```
+
+Тип називається `DateProvider`, а не `Clock`, свідомо: `Clock` — це протокол зі стандартної бібліотеки Swift, і збіг імен призводив би до постійних `Foundation.Clock` / `MyModule.Clock` у сигнатурах.
+
+Реалізації: `SystemDateProvider` / `FixedDateProvider`, `UUIDReservationIDGenerator` / `SequentialReservationIDGenerator`.
+
+### Анатомія `DefaultBookTableUseCase`
+
+```
+1. restaurant   = try await restaurantRepository.restaurant(with: command.restaurantID)
+2. blocking     = try await reservationRepository.blockingReservations(
+                      for: command.restaurantID, overlapping: command.slot)
+3. reservation  = try restaurant.reserve(
+                      id: idGenerator.next(),
+                      party: command.partySize,
+                      slot: command.slot,
+                      blockedBy: blocking,
+                      using: allocation,
+                      now: dateProvider.now,
+                      calendar: calendar)
+4. try await reservationRepository.add(reservation)   // атомарна перевірка BR-7
+5. return reservation
+```
+
+Use case **оркеструє**, але не вирішує.
+Жодного `if` з бізнес-правилом у ньому немає — усі рішення на кроці 3, усередині домену.
+Це головний маркер того, що шар не протік: якщо в use case з'явилася бізнес-умова, вона має жити в агрегаті.
+
+---
+
+## 4. Presentation: MVVM + ViewState
+
+Чотири типи на екран.
+Розподіл обов'язків жорсткий.
+
+| Тип | Відповідальність | Ізоляція | Тестується |
+|---|---|---|---|
+| `…View` | Тільки рендер `state` і відправка інтентів | `@MainActor` | Previews, зрідка UI-тести |
+| `…ViewModel` | Стан, життєвий цикл, виклики use case-ів, навігація | `@MainActor`, `@Observable` | Unit, з fake use cases |
+| `…ViewState` | Immutable дані для рендеру, уже відформатовані | `Sendable` | — |
+| `…ViewStateFactory` | Чиста функція `Domain -> ViewState`, форматування, локалізація | `Sendable`, без стану | Unit, найдешевші тести |
+
+### View
+
+View не має логіки, крім layout.
+Жодного `if reservation.slot.end < Date()` у `body` — статус приходить уже обчисленим у `ViewState`.
+
+```
+struct ReservationListView: View {
+    @State private var viewModel: ReservationListViewModel
+
+    init(viewModel: @autoclosure @escaping () -> ReservationListViewModel) {
+        _viewModel = State(wrappedValue: viewModel())
+    }
+
+    var body: some View {
+        content
+            .task { await viewModel.onAppear() }
+    }
+}
+```
+
+`@autoclosure` тут не прикраса: `State(wrappedValue:)` бере значення лише при першому створенні View, але звичайний параметр обчислювався б при кожній переоцінці `body` батька й одразу викидався.
+Автоклоужер робить створення ViewModel лінивим.
+
+### ViewModel
+
+```
+@MainActor
+@Observable
+final class ReservationListViewModel {
+    private(set) var state: ReservationListViewState = .loading
+
+    private let getReservations: any GetReservationsUseCase
+    private let cancelReservation: any CancelReservationUseCase
+    private let stateFactory: ReservationListViewStateFactory
+    private let dateProvider: any DateProvider
+    private let router: ReservationRouter
+
+    init(...)   // тільки ін'єкція, жодної роботи
+
+    func onAppear() async { ... }
+    func didTap(_ intent: Intent) { ... }
+}
+```
+
+Правила:
+
+- `state` — `private(set)`; View не може його змінити;
+- ViewModel не імпортує `SwiftUI` (лише `Observation`) — це унеможливлює просочування View-типів;
+- ViewModel не форматує рядки самостійно — тільки через `ViewStateFactory`;
+- у `init` немає жодної роботи, тільки присвоєння; завантаження — в `onAppear()` через `.task`, щоб SwiftUI скасував його при зникненні екрана.
+
+### ViewState
+
+```
+enum ReservationListViewState: Sendable, Equatable {
+    case loading
+    case empty(EmptyState)
+    case loaded(active: [Row], history: [Row])
+    case failed(message: String, retryTitle: String)
+}
+```
+
+Стан — enum, а не структура з `isLoading: Bool` + `items` + `error`.
+Enum робить неможливими комбінації на кшталт «loading і одночасно error», і `switch` у View стає вичерпним.
+
+`Row` містить готові рядки: `"18:00 – 20:00"`, `"4 гостей"`, `"Столик T3"`.
+Жодних `Date` і жодних доменних типів у `ViewState` — це гарантує, що форматування не розповзеться по View.
+Побічний ефект: `ViewState` стає `Equatable`, і тест ViewModel-а — це одне порівняння очікуваного значення.
+
+### ViewStateFactory
+
+```
+struct ReservationListViewStateFactory: Sendable {
+    let locale: Locale
+    let calendar: Calendar
+
+    func makeState(
+        from summaries: [ReservationSummary],
+        now: Date
+    ) -> ReservationListViewState
+}
+```
+
+`now` передається параметром, бо статус бронювання похідний від часу (BR-12).
+`locale` і `calendar` — ін'єктовані, тому тест форматування детермінований і не залежить від налаштувань машини.
+Це найдешевший і найшвидший рівень тестів у проєкті — чисті функції без async.
+
+---
+
+## 5. Навігація: Router
+
+`Coordinator` з UIKit не переноситься.
+У SwiftUI навігація — це стан, тому роутер лише володіє цим станом.
+
+```
+@MainActor
+@Observable
+final class CatalogRouter {
+    var path: [CatalogRoute] = []
+    var sheet: CatalogSheet?
+
+    func show(_ route: CatalogRoute) { path.append(route) }
+    func pop() { _ = path.popLast() }
+    func popToRoot() { path.removeAll() }
+}
+
+enum CatalogRoute: Hashable, Sendable {
+    case restaurantDetails(RestaurantID)
+}
+```
+
+Правила:
+
+- **Route містить лише ідентифікатори**, ніколи доменні об'єкти. Інакше екран показуватиме застарілий знімок даних і зламається deep linking.
+- Використовується **типізований масив** `[CatalogRoute]`, а не `NavigationPath`. Масив можна порівняти в тесті: `#expect(router.path == [.restaurantDetails(id)])`.
+- Навігацію ініціює ViewModel, не View. View відправляє інтент, ViewModel вирішує.
+- Модальні екрани — теж стан роутера (`sheet`), а не `@State` у View.
+
+Прив'язка виконується один раз у кореневій View фічі:
+
+```
+NavigationStack(path: $router.path) {
+    root
+        .navigationDestination(for: CatalogRoute.self) { route in
+            switch route {
+            case .restaurantDetails(let id):
+                factory.makeRestaurantDetailsView(restaurantID: id)
+            }
+        }
+}
+```
+
+`$router.path` працює завдяки `@Bindable` / прямому біндингу до `@Observable`-класу — Combine тут не потрібен.
+
+---
+
+## 6. Dependency Injection
+
+Підхід: **constructor injection на кожному рівні, єдиний Composition Root, нуль сторонніх фреймворків**.
+
+Свідомо відхилено: Swinject, Factory, Resolver, `@Environment` для сервісів, синглтони.
+Причина одна — усі вони переносять помилку конфігурації з часу компіляції в рантайм.
+При ін'єкції через ініціалізатор незібраний граф залежностей просто не скомпілюється.
+
+### Ланцюг ін'єкції
+
+```
+App (Composition Root)
+  └─ будує Infrastructure         actor-репозиторії, JSON-сід
+      └─ будує Application        use cases  ← репозиторії, DateProvider, IDGenerator
+          └─ будує Feature        ViewFactory ← use cases, Router, FormattingContext
+              └─ будує ViewModel  ← use cases, ViewStateFactory, Router
+                  └─ будує ViewState  через ViewStateFactory
+```
+
+Жоден рівень не тягне залежність сам і не знає, звідки вона взялася.
+
+### Feature-scoped залежності (Interface Segregation)
+
+Фіча оголошує **власний** контейнер із тим, що потрібно саме їй.
+Загального «god-контейнера» на весь застосунок немає.
+
+```
+// Features/RestaurantCatalog/Routing
+struct RestaurantCatalogDependencies: Sendable {
+    let getRestaurants: any GetRestaurantsUseCase
+    let getAvailability: any GetRestaurantAvailabilityUseCase
+    let bookTable: any BookTableUseCase
+    let dateProvider: any DateProvider
+    let formatting: FormattingContext
+}
+```
+
+`ReservationFeature` має власний, з іншим набором.
+Читаючи цей тип, одразу видно повний контракт фічі із зовнішнім світом.
+
+### Фабрика екранів
+
+Кожна фіча експонує одну публічну точку входу:
+
+```
+@MainActor
+struct RestaurantCatalogFactory {
+    private let dependencies: RestaurantCatalogDependencies
+    private let router: CatalogRouter
+
+    init(dependencies: RestaurantCatalogDependencies, router: CatalogRouter)
+
+    func makeRootView() -> some View
+    func makeRestaurantDetailsView(restaurantID: RestaurantID) -> some View
+}
+```
+
+`makeRootView()` — єдина точка входу, якою користується Composition Root.
+`makeRestaurantDetailsView` викликається лише з `navigationDestination` усередині самої фічі.
+У межах одного таргету компілятор цього не забезпечить, тому це домовленість — але при міграції на SPM вона перетвориться на `public` / `internal` без жодних правок логіки.
+
+### Composition Root
+
+```
+@main
+struct RestaurantReservationApp: App {
+    @State private var root = CompositionRoot()
+
+    var body: some Scene {
+        WindowGroup { root.makeAppView() }
+    }
+}
+```
+
+`CompositionRoot` — єдиний тип у проєкті, що імпортує `ReservationInfrastructure`, і єдине місце, де існує `InMemoryReservationRepository()`.
+Заміна сховища на API — це зміна кількох рядків тут і нічого більше.
+
+### `@Environment` — де дозволено
+
+Тільки для наскрізних, справді ambient-речей:
+
+- токени `DesignSystem` (тема, spacing, типографіка);
+- `AppRouter` для міжфічної навігації.
+
+Use cases, репозиторії й ViewModel-и через `@Environment` не передаються **ніколи**.
+`@Environment` — це нетипізований service locator із падінням у рантаймі при відсутньому ключі; для бізнес-залежностей це неприйнятно.
+
+---
+
+## 7. TabBar і трирівнева навігація
+
+Застосунок має дві вкладки.
+Перша несе основний сценарій, друга існує в тому числі щоб показати, як роутер працює при кількох незалежних стеках.
+
+| Вкладка | Вміст | Стек |
+|---|---|---|
+| **Ресторани** | список → деталі + форма бронювання | `CatalogRouter` |
+| **Бронювання** | список → деталі бронювання | `ReservationsRouter` |
+
+### Ієрархія роутерів
+
+Роутер розділений на три рівні, і це не над-інженерія: кожна вкладка має **власний незалежний стек**, який має переживати перемикання вкладок.
+
+```
+AppRouter                       ← app-рівень: вибір вкладки, міжфічні переходи
+├── CatalogRouter               ← стек вкладки «Ресторани»
+└── ReservationsRouter          ← стек вкладки «Бронювання»
+```
+
+```
+enum AppTab: Hashable, CaseIterable {
+    case catalog
+    case reservations
+}
+
+@MainActor
+@Observable
+final class AppRouter {
+    var selectedTab: AppTab = .catalog
+
+    let catalog = CatalogRouter()
+    let reservations = ReservationsRouter()
+
+    /// Єдина точка міжфічного переходу.
+    func showReservation(_ id: ReservationID) {
+        reservations.path = [.details(id)]
+        selectedTab = .reservations
+    }
+
+    func popToRoot(_ tab: AppTab) {
+        switch tab {
+        case .catalog:      catalog.popToRoot()
+        case .reservations: reservations.popToRoot()
+        }
+    }
+}
+```
+
+Дочірні роутери — з розділу 5, кожен зі своїм типізованим `path` і власним enum маршрутів.
+`ReservationsRoute.details(ReservationID)`, `CatalogRoute.restaurantDetails(RestaurantID)` — знову ж таки лише ідентифікатори.
+
+### Кореневий View
+
+iOS 18 дає типізований `Tab`, тому `selection` зв'язується напряму з enum, без магічних `tag`.
+
+```
+struct RootTabView: View {
+    @Bindable var router: AppRouter
+    let catalogFactory: RestaurantCatalogFactory
+    let reservationsFactory: ReservationsFactory
+
+    var body: some View {
+        TabView(selection: tabSelection) {
+            Tab("Ресторани", systemImage: "fork.knife", value: AppTab.catalog) {
+                catalogFactory.makeRootView()
+            }
+            Tab("Бронювання", systemImage: "calendar", value: AppTab.reservations) {
+                reservationsFactory.makeRootView()
+            }
+            .badge(activeReservationsCount)
+        }
+    }
+}
+```
+
+`NavigationStack` живе **всередині** кожної вкладки, а не навколо `TabView`.
+Це принципово: інакше стек буде спільним і навігація однієї вкладки калічитиме іншу.
+
+### Повторний тап по активній вкладці → pop to root
+
+Стандартна поведінка iOS, якої `TabView` сам не дає.
+Реалізується проксі-біндингом, що ловить присвоєння того самого значення:
+
+```
+private var tabSelection: Binding<AppTab> {
+    Binding(
+        get: { router.selectedTab },
+        set: { newTab in
+            if newTab == router.selectedTab {
+                router.popToRoot(newTab)
+            }
+            router.selectedTab = newTab
+        }
+    )
+}
+```
+
+Це хороша ілюстрація того, що `Binding` — звичайна структура з двома замиканнями, а не магія компілятора.
+
+### Міжфічний перехід без зв'язку між фічами
+
+Сценарій: після успішного бронювання відкрити його деталі на другій вкладці.
+
+`Features/RestaurantCatalog` не має права знати ні про `Features/Reservations`, ні про `AppRouter`.
+Тому фіча отримує **вузьке замикання** у складі своїх залежностей:
+
+```
+struct RestaurantCatalogDependencies: Sendable {
+    // ...use cases...
+    let onReservationCreated: @MainActor (ReservationID) -> Void
+}
+```
+
+Composition Root підставляє в нього `appRouter.showReservation`.
+
+Що це дає:
+
+- каталог не знає, що відбувається далі — можливо, перехід на вкладку, можливо, просто тост;
+- у тесті ViewModel-а замикання — це Spy: `#expect(capturedID == expected)`, без жодного роутера;
+- у Preview туди підставляється `{ _ in }`.
+
+Альтернатива через протокол-делегат теж робоча, але для однієї операції замикання коротше й не тягне питання власності об'єкта.
+
+### Стан вкладок і життєвий цикл
+
+- Обидва роутери створюються один раз в `AppRouter` і живуть весь час роботи застосунку, тому стек кожної вкладки зберігається при перемиканні.
+- SwiftUI не будує вміст неактивної вкладки, доки її не відкрили вперше, — `.task` спрацює при першому показі, а не на старті.
+- Список бронювань має оновлюватись після повернення на вкладку: `onAppear` перезавантажує дані. Для in-memory сховища цього достатньо; за наявності реального бекенду тут з'явилася б інвалідація кешу.
+
+### Чому не `NavigationPath`
+
+`NavigationPath` стирає типи й не порівнюється.
+Типізований `[CatalogRoute]` дозволяє написати `#expect(router.path == [.restaurantDetails(id)])` — навігація стає тестованою як звичайний стан.
+Втрата гетерогенності стеку тут не має значення: маршрутів кілька, і всі відомі наперед.
+
+---
+
+## 8. Concurrency
+
+| Компонент | Ізоляція |
+|---|---|
+| Domain | value types, `Sendable`, синхронний |
+| Use cases | `Sendable` структури, `nonisolated`, `async` |
+| Репозиторії | `actor` |
+| ViewModel | `@MainActor` |
+| ViewStateFactory | `Sendable`, чистий, `nonisolated` |
+| Router | `@MainActor`, `@Observable` |
+
+Правила:
+
+- Завантаження — виключно через `.task { }`, щоб SwiftUI скасовував задачу при зникненні View. `Task { }` у `onAppear` не використовується: він переживає екран.
+- Після кожного `await` у ViewModel перевіряється `Task.isCancelled` перед записом у `state`.
+- Жодного `DispatchQueue`, `@preconcurrency`, `nonisolated(unsafe)` і `@unchecked Sendable`. Якщо щось із цього знадобилось — модель конкурентності неправильна, і треба виправляти її, а не глушити компілятор.
+
+---
+
+## 9. DesignSystem
+
+Не над-інженерія навіть на чотирьох екранах: це та частина проєкту, де найзручніше вивчати SwiftUI поза бізнес-логікою.
+
+Склад:
+
+- **Токени**: `Spacing`, `Typography`, `Palette`, `CornerRadius` — через `@Entry` в `EnvironmentValues`.
+- **Компоненти**: `Card`, `StatusChip`, `PrimaryButtonStyle`, `EmptyStateView`, `LoadingView`, `ErrorStateView`.
+- **Модифікатори**: власні `ViewModifier` замість копіювання ланцюжків `.padding().background()`.
+
+`DesignSystem` не залежить від домену: `StatusChip` приймає `title` і `tone`, а не `ReservationStatus`.
+Мапінг доменного статусу в `tone` — робота `ViewStateFactory`.
+
+---
+
+## 10. Що SwiftUI-специфічного тренує кожен екран
+
+| Екран | Теми |
+|---|---|
+| Список ресторанів | `NavigationStack(path:)`, `.task`, `List`, стани loading/empty/error, `.refreshable` |
+| Деталі + форма | `@Bindable`, `DatePicker`, `Stepper`, `Picker`, валідація в реальному часі, `.animation(value:)` |
+| Список бронювань | секції, `.swipeActions`, `.confirmationDialog`, анімовані переходи між секціями |
+| Деталі бронювання | `.toolbar`, `.alert`, `.sensoryFeedback`, зникнення дії за станом |
+| Наскрізне | `@Observable` + `@State`, `@Entry`, `ViewModifier`, `ButtonStyle`, `#Preview` з fake use cases, Dynamic Type, dark mode |
+
+---
+
+## 11. Стандарти інженерної якості
+
+Випливають із базової вимоги [ТЗ, розділ 1.1](01-Specification.md#11-рівень-якості-коду--базова-вимога): код рівня продакшену великого продукту й великої команди.
+Обсяг функціональності малий, планка якості — ні.
+
+### Статичний аналіз і стиль
+
+- **SwiftLint** із конфігом у репозиторії, підключений як build phase, `--strict` у CI.
+- Правила, що є **помилкою**, а не попередженням: `force_unwrapping`, `force_try`, `force_cast`, `implicitly_unwrapped_optional`, `todo`.
+- Виняток із force unwrap припустимий лише для статичних ресурсів, яких не може не бути (`Bundle.main.url(forResource:)` для власного JSON), і супроводжується коментарем із поясненням, чому падіння тут коректніше за мовчазну помилку.
+- `print` заборонений скрізь; діагностика йде через логер, розділ нижче.
+- `TODO` і `FIXME` у коді заборонені: невиконана робота або робиться зараз, або йде в issue-трекер, або записується як технічний борг у [план розробки](05-Development-Plan.md).
+
+### Попередження
+
+`SWIFT_TREAT_WARNINGS_AS_ERRORS = YES` у конфігурації CI.
+Локально попередження допустимі під час роботи, але крок плану не вважається завершеним, доки вони є.
+
+Причина жорсткості: у великій команді попередження накопичуються експоненційно, і за пів року їх стає стільки, що нове справжнє попередження ніхто не помічає.
+Нуль — єдиний поріг, який утримується.
+
+### CI
+
+Налаштовується останнім, [кроком 22](05-Development-Plan.md#крок-22--ci): до міграції на SPM граф таргетів ще змінюється, і ранній конфіг довелося б переписувати.
+До того всі перевірки виконуються локально, а відсутність CI числиться в реєстрі технічного боргу.
+
+Обов'язковий на кожен PR, блокує злиття:
+
+1. збірка на iOS 18 і на актуальній iOS;
+2. усі тести, включно з конкурентним тестом репозиторію;
+3. SwiftLint `--strict`;
+4. відсутність попереджень компілятора;
+5. перевірка дисципліни шарів — скрипт-вартовий із [розділу 2](#ціна-відмови-від-модулів-і-чим-її-компенсувати).
+
+П'ятий пункт особливо важливий саме тут: без модулів це єдиний автоматичний захист меж.
+
+### Логування й спостережуваність
+
+Абстракція оголошується в Application, реалізація живе в Infrastructure:
+
+```
+protocol AppLogger: Sendable {
+    func debug(_ message: @autoclosure () -> String, category: LogCategory)
+    func error(_ error: Error, category: LogCategory)
+}
+```
+
+- Реалізація на `os.Logger` з окремим subsystem і категорією на шар.
+- `@autoclosure` — щоб рядок не будувався, коли рівень логування вимкнено.
+- Персональні дані логуються тільки з `privacy: .private`; у цьому проєкті таких даних немає, але правило діє одразу, бо додати його заднім числом у великій кодовій базі коштує дорого.
+- Домен не логує **нічого**: він чистий і не має побічних ефектів. Логування помилок домену — робота Application-шару.
+
+### Обробка помилок
+
+- Typed throws скрізь, де набір помилок скінченний.
+- `try?` заборонений без коментаря, що пояснює, чому втрата помилки тут коректна.
+- Жодна помилка не зникає мовчки: вона або показана користувачу, або залогована, або явно проброшена вище.
+- Користувач ніколи не бачить технічного тексту помилки — тільки формулювання з `ViewStateFactory`.
+
+### Локалізація
+
+- Усі рядки, що бачить користувач, — у String Catalog (`.xcstrings`).
+- У коді немає жодного показуваного літерала, включно з текстами помилок і порожніх станів.
+- Множина — через плюралізацію каталогу, ніколи через `if count == 1`.
+- Дати й числа — тільки через `FormatStyle` з явним `Locale`, ніколи через ручну конкатенацію.
+
+Перекладу на другу мову в скоупі немає, але інфраструктура має бути такою, щоб він зводився до заповнення каталогу.
+
+### Доступність
+
+Не «поліш наприкінці», а частина визначення готовності екрана:
+
+- усі інтерактивні елементи мають VoiceOver-мітку, що описує дію, а не вигляд;
+- Dynamic Type до `accessibility3` без обрізання й накладання;
+- контраст перевірений у light і dark;
+- `accessibilityIdentifier` на елементах, потрібних UI-тестам, і тільки на них.
+
+### Продуктивність
+
+- У `body` немає обчислень: усе готове у `ViewState`.
+- `ViewState` — `Equatable`, щоб SwiftUI міг пропускати перемальовування.
+- Ідентичність рядків списку стабільна (`Identifiable` за доменним ID, ніколи за індексом).
+- Форматери не створюються в циклі рендеру — вони живуть у `ViewStateFactory`.
+
+### Документація коду
+
+Докстрінг `///` обов'язковий там, де контракт неочевидний:
+
+- інваріанти value objects («створення неможливе при …»);
+- семантика, яку легко зрозуміти неправильно (`TimeSlot.overlaps` і напіввідкритий інтервал);
+- межі консистентності (`ReservationRepository.add` і його атомарність);
+- порядок перевірок, від якого залежить поведінка (`Restaurant.checkAvailability`).
+
+Гетери, тривіальні ініціалізатори й самоочевидні методи докстрінгів не потребують.
+Коментар, що переказує код, — гірше за його відсутність.
+
+### Конвенції командної роботи
+
+Проєкт виконується однією людиною, але конвенції дотримуються так, ніби людей п'ятнадцять — саме в цьому сенс вправи:
+
+- одна логічна зміна — один коміт; повідомлення пояснює **чому**, а не **що**;
+- один крок плану — один PR-розміру набір змін, який можна відрев'ювати за 20 хвилин;
+- архітектурне рішення фіксується як ADR **до** реалізації, а не після;
+- зміна публічної поведінки типу супроводжується тестом у тому самому коміті;
+- якщо для розуміння зміни потрібен усний контекст — контекст іде в документацію.
+
+### Технічний борг
+
+Ведеться письмово, у [плані розробки](05-Development-Plan.md), у форматі: що спрощено, чому, що саме зламається, коли це стане проблемою.
+Борг, не записаний у момент його створення, вважається забутим — і саме так він і працює у великих командах.
+
+---
+
+## 12. Architecture Decision Records
+
+### ADR-01 — Мінімальна версія iOS 18.0
+
+`@Observable` (фреймворк `Observation`) вимагає **iOS 17.0** — це абсолютний нижній поріг для відмови від Combine.
+
+Обрано **18.0**, бо 17.0 не дає нічого, чого немає у 18.0, натомість 18.0 додає речі, які прямо стосуються цієї архітектури:
+
+| Можливість | Версія | Навіщо тут |
+|---|---|---|
+| `@Observable`, `@Bindable` | 17.0 | ядро MVVM без Combine |
+| `NavigationStack(path:)` | 16.0 | Router |
+| `@Entry` для `EnvironmentValues` | 18.0 | токени DesignSystem без boilerplate `EnvironmentKey` |
+| `@Previewable` | 18.0 (Xcode 16) | превʼю зі стейтом в один рядок |
+| Оновлений `TabView` з `Tab` | 18.0 | типізовані вкладки для `AppRouter` |
+| `.onChange(of:initial:)` | 17.0 | реакція форми на зміну параметрів |
+
+Станом на липень 2026 iOS 18 — це два релізи назад, покриття пристроїв практично повне, тож продуктових причин тягнути 17.0 немає.
+
+Проєкт **компілюється** iOS 26 SDK, тому на пристроях з iOS 26 застосунок автоматично отримує актуальний системний вигляд, залишаючись сумісним із 18.0.
+
+Чого свідомо **не** беремо, попри доступність в iOS 26: `Observations` як `AsyncSequence`, нові glass-матеріали й `@Animatable`.
+Прив'язка до 26.0 звузила б аудиторію без жодної користі для навчальних цілей.
+
+Поточне значення в проєкті — `IPHONEOS_DEPLOYMENT_TARGET = 26.5` — треба змінити на `18.0`.
+
+### ADR-02 — Presentation: `@Observable` ViewModel, а не MVP
+
+Відхилено `Presenter` + `ViewController` + `Coordinator`.
+Presenter, що імперативно штовхає стан у пасивну View, дублює механізм, який SwiftUI уже виконує декларативно.
+Coordinator конфліктує з `NavigationStack(path:)`, бо навігація в SwiftUI — це стан, і зовнішній координатор або дублює його, або з ним бореться.
+
+Збережено з початкового ТЗ: immutable `ViewState` і `ViewStateFactory`.
+Ці дві ідеї ортогональні до MVP і в SwiftUI працюють відмінно.
+
+### ADR-03 — Ubiquitous language: Reservation
+
+`Booking` вилучено з усіх назв, включно з іменами модулів.
+Два слова на одне поняття — прямий провал головного принципу DDD.
+
+### ADR-04 — Два агрегати, BR-7 захищається репозиторієм
+
+Див. [Доменна модель, розділ 6](02-Domain-Model.md#6-br-7-перетинає-межу-агрегату).
+
+### ADR-05 — `ReservationStatus` обчислюваний
+
+Збережений статус потребує планувальника, якого в застосунку немає, і неминуче застаріває.
+Див. [Доменна модель, розділ 4](02-Domain-Model.md#4-статус-як-похідна-величина).
+
+### ADR-06 — `ReservationStateMachine` видалено
+
+Переходи станів — інваріант агрегату `Reservation`, а не окремого сервісу.
+Винесення їх назовні дає анемічну модель.
+
+### ADR-07 — `DateProvider`, а не `Clock`
+
+Уникнення колізії імен зі стандартною бібліотекою Swift.
+
+### ADR-08 — Application як окремий шар
+
+Use case-и — це Application Services, окремий шар над доменом, а не частина домену.
+У v1 межа виражена папкою `Application/`, а не таргетом.
+Практичне правило замість компілятора: жоден файл із `Domain/` не згадує тип, оголошений в `Application/`.
+
+### ADR-12 — Один таргет на кроках 0–19, обов'язкова міграція на SPM на кроці 21
+
+Це єдине рішення в документі, що **суперечить** базовій вимозі з [ТЗ, розділ 1.1](01-Specification.md#11-рівень-якості-коду--базова-вимога), і тому потребує окремого чесного обґрунтування.
+
+**У чому суперечність.**
+Модуляризація — це і є основний механізм масштабування кодової бази на велику команду.
+Вона дає компіляторну гарантію меж, паралельну збірку, ізольовані тести фіч, чіткі зони відповідальності команд і можливість рев'ювати фічу, не тримаючи в голові весь проєкт.
+Продакшен великого продукту без модулів через два роки перетворюється на код, де будь-що звертається до будь-чого.
+Стверджувати, що один таргет — це продакшен-рівень для великої команди, було б неправдою.
+
+**Чому все одно починаємо з одного таргету.**
+Причина навчальна, а не інженерна.
+Тертя SPM (`public` на кожному типі, `Package.swift`, перескладання графа при кожному переносі файлу) на етапі, коли форма домену ще уточнюється, забирає увагу від власне DDD і SwiftUI.
+
+**Тому рішення час-обмежене, а не постійне.**
+Міграція на SPM — не опційне «можна колись», а обов'язковий [крок 21](05-Development-Plan.md#крок-21--міграція-на-spm) плану.
+До того моменту структура папок **дослівно** повторює майбутній граф модулів, тому міграція зводиться до створення таргетів і додавання `import`-ів.
+
+**Компенсація на час дії рішення** — [розділ 2](#ціна-відмови-від-модулів-і-чим-її-компенсувати):
+папкова структура 1:1 із шарами, **обов'язковий** (не опційний) скрипт-вартовий у CI і capability token замість `internal`.
+
+**Записано як технічний борг:**
+
+| Що спрощено | Що саме зламається | Коли стане проблемою | Погашення |
+|---|---|---|---|
+| Немає модулів | Компілятор не забороняє звернення через шар; `internal` не захищає інваріанти агрегатів | При появі другого інженера або п'ятої фічі | Крок 21 |
+
+Наслідок для коду на час дії: `public` не пишемо ніде.
+`private` і `fileprivate` — там, де вони справді щось захищають, дефолтний `internal` — в усьому іншому.
+
+### ADR-13 — Планка якості: продакшен великого продукту
+
+Обсяг функціональності малий свідомо; рівень інженерної якості — ні.
+Формулювання й наслідки — [ТЗ, розділ 1.1](01-Specification.md#11-рівень-якості-коду--базова-вимога), конкретні стандарти — [розділ 11](#11-стандарти-інженерної-якості).
+
+Найважливіший практичний наслідок: аргумент «це ж лише навчальний проєкт / це ж лише in-memory / це ж лише 4 екрани» **не є** підставою для спрощення реалізації.
+Він є підставою лише для скорочення обсягу функцій, і тоді скорочення записується в [розділ 6 ТЗ](01-Specification.md#6-поза-скоупом-v1).
+
+Друге за важливістю: будь-яке відхилення від планки фіксується письмово як технічний борг у форматі таблиці з ADR-12 — що спрощено, що зламається, коли, як гаситься.
+Незаписаний борг вважається забутим.
+
+### ADR-09 — DI без фреймворків
+
+Constructor injection + Composition Root.
+Помилка конфігурації графа має бути помилкою компіляції.
+
+### ADR-10 — SwiftData не використовується у v1
+
+SwiftData вимагає `@Model`-класів із reference semantics і власним життєвим циклом.
+Або доменні сутності стають SwiftData-класами — і домен залежить від фреймворку персистентності, що руйнує весь сенс шарів, — або з'являється окремий шар persistence-моделей із мапінгом, що для v1 надлишково.
+
+`Item.swift` і шаблонний `ContentView.swift` видаляються, `ModelContainer` із `RestaurantReservationApp` прибирається.
+
+Шлях назад відкритий: SwiftData-репозиторій із мапінгом у доменні типи реалізує ті самі протоколи й підключається зміною одного рядка в `CompositionRoot`.
+
+### ADR-11 — Swift Testing замість XCTest
+
+`@Test`, `#expect`, параметризовані тести, паралельне виконання за замовчуванням, `#expect(throws: ReservationError.slotInThePast)` для typed throws.
+XCTest залишається лише для UI-тестів, бо Swift Testing їх не покриває.
