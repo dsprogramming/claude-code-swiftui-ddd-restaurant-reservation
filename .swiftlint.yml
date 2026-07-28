@@ -1,0 +1,93 @@
+# Конфігурація SwiftLint.
+#
+# Набір свідомо вузький. Мета проєкту — практика DDD і SwiftUI, тож лінтер тут
+# ловить класи помилок, а не форматує код: правило потрапляє сюди, лише якщо його
+# порушення означає прихований баг або порушення прийнятого ADR.
+#
+# Обов'язковий мінімум задає Definition of Done кроку 0 (05-Development-Plan.md):
+# force_unwrapping, force_try, force_cast, implicitly_unwrapped_optional, todo — помилки.
+# Решта — невеликий добір правил, що ловлять втрату помилки або витік пам'яті.
+#
+# Стилістичні правила (відступи, порядок модифікаторів, вирівнювання) свідомо не
+# вмикаються: вони дають шум на рев'ю й нічого не кажуть про правильність.
+#
+# Прогін: swiftlint --strict. Під --strict будь-яке зауваження блокує збірку
+# незалежно від severity, тому кожне правило тут має заробляти своє місце.
+
+included:
+  - RestaurantReservation
+  - RestaurantReservationTests
+  - RestaurantReservationUITests
+
+excluded:
+  - RestaurantReservation/Infrastructure/Resources
+
+opt_in_rules:
+  # Definition of Done. force_try, force_cast і todo увімкнені за замовчуванням,
+  # а ці два — opt-in, тож без явного рядка тут конфігурація severity нижче
+  # не діє взагалі: SwiftLint попереджає про це, але збірка залишається зеленою.
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  # Втрачена або знеособлена помилка.
+  - untyped_error_in_catch
+  - fatal_error_message
+  - unavailable_function
+  # Витік пам'яті / некоректний захват.
+  - unowned_variable_capture
+  # Логічні пастки.
+  - empty_count
+  - empty_string
+  - empty_collection_literal
+  - overridden_super_call
+  - lower_acl_than_parent
+
+# Definition of Done кроку 0: перелічене падає збіркою.
+force_unwrapping:
+  severity: error
+force_try:
+  severity: error
+force_cast:
+  severity: error
+implicitly_unwrapped_optional:
+  severity: error
+todo:
+  severity: error
+
+# Пороги розміру — сигнал «тут завелика відповідальність», а не форматування.
+# Значення підняті так, щоб спрацьовувати на справді підозрілому, а не на звичайному коді.
+line_length:
+  warning: 160
+  ignores_urls: true
+  ignores_comments: true
+
+function_body_length:
+  warning: 60
+
+type_body_length:
+  warning: 350
+
+file_length:
+  warning: 500
+  ignore_comment_only_lines: true
+
+cyclomatic_complexity:
+  warning: 12
+
+# `id`, `at`, `to` — нормальні імена; правило залишається заради стилю іменування.
+identifier_name:
+  min_length:
+    warning: 1
+    error: 1
+
+custom_rules:
+  no_print:
+    name: "print заборонений"
+    regex: '(^|[^\w.])(print|debugPrint|dump)\s*\('
+    message: "Діагностика йде через AppLogger — Архітектура, розділ 11."
+    severity: error
+
+  no_public_acl:
+    name: "public не використовується"
+    regex: '^\s*(public|open)\s'
+    message: "Таргет один — ADR-12. public з'являється лише після міграції на SPM, крок 21."
+    severity: error
