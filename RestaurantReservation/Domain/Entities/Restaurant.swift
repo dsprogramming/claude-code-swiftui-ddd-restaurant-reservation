@@ -55,11 +55,54 @@ struct Restaurant: Identifiable, Hashable, Sendable {
         operatingHours.isOpen(at: instant, in: timeZone, calendar: calendar)
     }
 
+    /// Створює бронювання за столиком цього закладу, **не перевіряючи правил доступності**.
+    ///
+    /// Повертає `nil`, якщо столик закладу не належить: дозвіл на чужий столик не видається,
+    /// інакше бронювання посилалося б на пару `(ресторан, столик)`, якої не існує.
+    ///
+    /// Це низькорівнева фабрика. На кроці 7 над нею з'явиться `reserve`, що спершу
+    /// виконує BR-3, BR-2, BR-5 і алокацію, після чого метод стане `private`,
+    /// і `reserve` залишиться єдиним входом.
+    func issueReservation(
+        id: ReservationID,
+        tableID: DiningTableID,
+        party: PartySize,
+        slot: TimeSlot
+    ) -> Reservation? {
+        guard table(with: tableID) != nil else { return nil }
+        return Reservation(
+            id: id,
+            grant: TableGrant(restaurantID: self.id, tableID: tableID),
+            party: party,
+            slot: slot
+        )
+    }
+
     static func == (lhs: Restaurant, rhs: Restaurant) -> Bool {
         lhs.id == rhs.id
     }
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
+    }
+}
+
+/// Дозвіл на створення бронювання за конкретним столиком конкретного закладу.
+///
+/// **Capability token.** Проєкт живе в одному таргеті, тому `internal` нічого не захищає
+/// й `Reservation.init` був би доступний звідусіль ([ADR-12](../../../docs/03-Architecture.md)).
+/// Натомість ініціалізатор цього типу `fileprivate`, отже створити грант можна лише
+/// всередині `Restaurant.swift` — і бронювання неможливо сконструювати в обхід закладу.
+/// Інваріант тримає компілятор, а не дисципліна.
+///
+/// Після міграції на SPM (крок 21) межу триматиме модуль, і техніку можна буде спростити
+/// до `internal`-ініціалізатора `Reservation`.
+struct TableGrant: Hashable, Sendable {
+    let restaurantID: RestaurantID
+    let tableID: DiningTableID
+
+    fileprivate init(restaurantID: RestaurantID, tableID: DiningTableID) {
+        self.restaurantID = restaurantID
+        self.tableID = tableID
     }
 }

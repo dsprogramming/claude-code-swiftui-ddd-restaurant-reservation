@@ -234,12 +234,20 @@ CI налаштовується наприкінці, [кроком 22](#кро�
 **Файли:** `Domain/Entities/Reservation.swift`, `Domain/ValueObjects/ReservationStatus.swift`, `Domain/Errors/CancellationError.swift`.
 `TableGrant` — у `Restaurant.swift` (див. нижче).
 
-- [ ] `Reservation`: `id`, `restaurantID`, `tableID`, `partySize`, `slot`, `cancelledAt: Date?`.
-- [ ] Посилання на інший агрегат **тільки за ID**, ніколи об'єктом.
-- [ ] `status(at now: Date) -> ReservationStatus` — обчислюваний, порядок: `cancelled` → `completed` → `active`.
-- [ ] `cancel(at now: Date) throws(CancellationError) -> Reservation` — повертає нове значення, не мутує.
-- [ ] `TableGrant` у `Restaurant.swift` із `fileprivate init`; ініціалізатор `Reservation` вимагає грант.
-- [ ] Тести з [04-Testing, Reservation](04-Testing.md#reservationcancel-і-status), включно з `now == slot.end` і пріоритетом `.cancelled` над `.completed`.
+- [x] `Reservation`: `id`, `restaurantID`, `tableID`, `partySize`, `slot`, `cancelledAt: Date?`.
+- [x] Посилання на інший агрегат **тільки за ID**, ніколи об'єктом.
+- [x] `status(at now: Date) -> ReservationStatus` — обчислюваний, порядок: `cancelled` → `completed` → `active`.
+- [x] `cancel(at now: Date) throws(CancellationError) -> Reservation` — повертає нове значення, не мутує.
+- [x] `TableGrant` у `Restaurant.swift` із `fileprivate init`; ініціалізатор `Reservation` вимагає грант.
+- [x] Тести з [04-Testing, Reservation](04-Testing.md#reservationcancel-і-status), включно з `now == slot.end` і пріоритетом `.cancelled` над `.completed`.
+
+Понад список:
+
+- [x] Capability token перевірений компіляцією, а не на віру: файл, що намагається створити `TableGrant` ззовні, дає `'TableGrant' initializer is inaccessible due to 'fileprivate' protection level` — навіть попри `@testable import`, який відкриває `internal`.
+- [x] `Restaurant.issueReservation(id:tableID:party:slot:)` — низькорівнева фабрика, що видає грант лише на **свій** столик. Без неї крок 5 неможливо було б протестувати: грант не створюється поза `Restaurant.swift` за побудовою.
+- [x] `cancel` реалізований через `status(at:)`, а не через окремі перевірки полів: правило «скасувати можна лише активне» тоді не може розійтися з правилом «як показується статус».
+
+**Тимчасовий стан, що закривається на кроці 7:** `issueReservation` поки `internal`, тож правила доступності можна обійти прямим викликом. Після появи `reserve` метод стає `private`, і `reserve` залишається єдиним входом; тести кроку 5, що ним користуються, перепишуться на `reserve`.
 
 **Критерій:** `Reservation` неможливо створити поза `Restaurant.swift`; скасоване бронювання з минулим часом має статус `.cancelled`, не `.completed`.
 
