@@ -270,7 +270,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "if [ \"${ENABLE_PREVIEWS:-NO}\" = \"YES\" ]; then exit 0; fi\nif ! command -v swiftlint >/dev/null; then\n  echo \"error: SwiftLint не встановлений — brew install swiftlint\"\n  exit 1\nfi\nswiftlint lint --strict --config \"${SRCROOT}/.swiftlint.yml\"\n";
+			shellScript = "if [ \"${ENABLE_PREVIEWS:-NO}\" = \"YES\" ]; then exit 0; fi\n# Фази збірки не успадковують PATH логін-шелла: Xcode отримує його від launchd, і теки Homebrew туди не входять.\n# Без цього рядка swiftlint не знаходиться в Xcode, хоч і встановлений — збірка з терміналу при цьому проходить, бо там PATH користувацький.\nexport PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"\nif ! command -v swiftlint >/dev/null; then\n  echo \"error: SwiftLint не встановлений — brew install swiftlint\"\n  exit 1\nfi\nswiftlint lint --strict --config \"${SRCROOT}/.swiftlint.yml\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
