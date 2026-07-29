@@ -13,11 +13,6 @@ struct TimeSlot: Hashable, Sendable {
         start.addingTimeInterval(TimeInterval(duration.minutes * 60))
     }
 
-    init(start: Date, duration: ReservationDuration) {
-        self.start = start
-        self.duration = duration
-    }
-
     /// Чи перетинається слот з іншим.
     ///
     /// **Дотик кінцями перетином не є.** Слоти 18:00–20:00 і 20:00–22:00 не перетинаються,

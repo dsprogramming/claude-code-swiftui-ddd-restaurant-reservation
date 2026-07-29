@@ -15,9 +15,4 @@ struct DayHours: Hashable, Sendable {
     var isOvernight: Bool {
         close <= open
     }
-
-    init(open: TimeOfDay, close: TimeOfDay) {
-        self.open = open
-        self.close = close
-    }
 }

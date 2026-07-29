@@ -65,7 +65,9 @@ struct OperatingHoursTests {
         let open = try TimeOfDay(hour: 10, minute: 0)
         let close = try TimeOfDay(hour: 22, minute: 0)
         let slot = try slot(hour: 18, minute: 0, minutes: 120)
-        let slotWeekday = try #require(Weekday(calendarWeekday: Self.calendar.component(.weekday, from: slot.start)))
+        // День тижня береться в поясі закладу — саме за ним розклад шукає свій запис.
+        let scheduleCalendar = Fixtures.calendar(in: Self.timeZone)
+        let slotWeekday = try #require(Weekday(calendarWeekday: scheduleCalendar.component(.weekday, from: slot.start)))
 
         var days = Dictionary(uniqueKeysWithValues: Weekday.allCases.map { ($0, DayHours(open: open, close: close) as DayHours?) })
         days[slotWeekday] = .some(nil)
@@ -99,9 +101,13 @@ struct OperatingHoursTests {
 
     // MARK: - Побудова фікстур
 
-    private static let calendar = Calendar(identifier: .gregorian)
-    private static let timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
-    private static let utc = TimeZone(secondsFromGMT: 0) ?? .gmt
+    /// Пояс, у якому заданий розклад у цих тестах.
+    private static let timeZone = TimeZone.gmt
+    private static let utc = TimeZone.gmt
+
+    /// Календар, що передається доменним методам, навмисно в третьому поясі:
+    /// його пояс не має впливати на результат, і тест має це доводити на будь-якій машині.
+    private static var calendar: Calendar { Fixtures.calendar }
 
     private func schedule(open openHour: Int, close closeHour: Int) throws -> OperatingHours {
         let hours = DayHours(
@@ -127,6 +133,6 @@ struct OperatingHoursTests {
         components.hour = hour
         components.minute = minute
         components.timeZone = timeZone ?? Self.timeZone
-        return try #require(Self.calendar.date(from: components))
+        return try #require(Fixtures.calendar(in: components.timeZone ?? Self.timeZone).date(from: components))
     }
 }

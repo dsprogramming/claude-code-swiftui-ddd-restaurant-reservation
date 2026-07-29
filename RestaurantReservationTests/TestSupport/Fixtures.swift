@@ -1,0 +1,84 @@
+import Foundation
+@testable import RestaurantReservation
+
+/// Побудовники доменних значень для тестів.
+///
+/// Живуть у `TestSupport`, який лінкується лише тестовим таргетом і не потрапляє в бандл.
+/// Усі значення детерміновані: жодного `UUID()` чи `Date()`, інакше тест, що впав,
+/// неможливо відтворити.
+enum Fixtures {
+    /// Детермінований `UUID` із номера.
+    ///
+    /// Побудова з байтів, а не з рядка, навмисна: рядковий ініціалізатор повертає
+    /// optional, і будь-який резерв на випадок `nil` мовчки ховав би помилку в самій фікстурі.
+    static func uuid(_ seed: Int) -> UUID {
+        UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, UInt8(truncatingIfNeeded: seed)))
+    }
+
+    /// Календар із поясом, свідомо відмінним від поясів, що фігурують у тестах.
+    ///
+    /// Календар передається доменним методам як налаштування середовища, і його пояс
+    /// **не** має впливати на результат: розклад рахується в поясі закладу.
+    /// Якби тут стояв `Calendar(identifier: .gregorian)`, він узяв би пояс машини —
+    /// і на машині в Києві тест «рахується в поясі ресторану» проходив би навіть тоді,
+    /// коли код бере пояс із календаря. Такий тест зелений з неправильної причини
+    /// й червоніє лише в колеги з іншого поясу.
+    static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .gmt
+        return calendar
+    }
+
+    /// Календар, прив'язаний до конкретного поясу, — для побудови й розбору дат у тесті,
+    /// коли потрібен саме цей пояс, а не «якийсь».
+    static func calendar(in timeZone: TimeZone) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar
+    }
+
+    static func tableID(_ seed: Int) -> DiningTableID {
+        DiningTableID(uuid(seed))
+    }
+
+    static func restaurantID(_ seed: Int) -> RestaurantID {
+        RestaurantID(uuid(seed))
+    }
+
+    static func reservationID(_ seed: Int) -> ReservationID {
+        ReservationID(uuid(seed))
+    }
+
+    static func table(_ label: String, seats: Int, id seed: Int = 1) throws -> DiningTable {
+        DiningTable(id: tableID(seed), label: label, seats: try Seats(seats))
+    }
+
+    /// Однаковий розклад на всі дні тижня: тести накриття цілять у логіку інтервалів,
+    /// а не в арифметику календаря, тож конкретний день має бути неважливим.
+    static func operatingHours(open openHour: Int, close closeHour: Int) throws -> OperatingHours {
+        let hours = DayHours(
+            open: try TimeOfDay(hour: openHour, minute: 0),
+            close: try TimeOfDay(hour: closeHour, minute: 0)
+        )
+        return OperatingHours(days: Dictionary(uniqueKeysWithValues: Weekday.allCases.map { ($0, hours as DayHours?) }))
+    }
+
+    static func restaurant(
+        id seed: Int = 1,
+        name: String = "Тест",
+        timeZone: TimeZone = .gmt,
+        hours: OperatingHours? = nil,
+        tables: [DiningTable],
+        maxPartySize: Int = 10
+    ) throws -> Restaurant {
+        try Restaurant(
+            id: restaurantID(seed),
+            name: name,
+            address: Address(street: "Хрещатик, 1", city: "Київ"),
+            timeZone: timeZone,
+            operatingHours: hours ?? (try operatingHours(open: 10, close: 22)),
+            tables: tables,
+            maxPartySize: try PartySize(maxPartySize)
+        )
+    }
+}
