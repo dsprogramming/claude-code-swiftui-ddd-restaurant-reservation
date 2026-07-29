@@ -123,10 +123,16 @@ CI налаштовується наприкінці, [кроком 22](#кро�
 **Файли:** `Domain/ValueObjects/` — `RestaurantID.swift`, `DiningTableID.swift`, `ReservationID.swift`, `PartySize.swift`, `Seats.swift`.
 `Domain/Errors/PartySizeError.swift`, `Domain/Errors/SeatsError.swift`.
 
-- [ ] Три ID-типи: обгортка над `UUID`, `Hashable`, `Sendable`. Окремі типи, не `typealias`.
-- [ ] `PartySize`: інваріант `>= 1`, `throws(PartySizeError)`. Верхньої межі **немає** — це політика ресторану.
-- [ ] `Seats`: інваріант `>= 1`. Окремий тип від `PartySize`, попри однакове представлення.
-- [ ] Тести з [04-Testing, Value Objects](04-Testing.md#value-objects).
+- [x] Три ID-типи: обгортка над `UUID`, `Hashable`, `Sendable`. Окремі типи, не `typealias`.
+- [x] `PartySize`: інваріант `>= 1`, `throws(PartySizeError)`. Верхньої межі **немає** — це політика ресторану.
+- [x] `Seats`: інваріант `>= 1`. Окремий тип від `PartySize`, попри однакове представлення.
+- [x] Тести з [04-Testing, Value Objects](04-Testing.md#value-objects).
+
+Понад список:
+
+- [x] Тест `hasNoUpperBound` — падає, щойно хтось зашиє верхню межу в `PartySize`. Правило «межі тут немає» без тесту не існує: його неможливо порушити помилкою компіляції.
+- [x] `Hashable`-контракт ідентифікаторів перевірено використанням як ключа словника, а не оголошенням conformance: на кроці 10 репозиторій тримає `[ReservationID: Reservation]`.
+- [x] Мутаційна перевірка проведена достроково (план вимагає її на кроці 20): ослаблення інваріанта до `>= 0` і зашита межа `<= 10` обидва дають червоне.
 
 **Критерій:** неможливо створити `PartySize(0)`; `PartySize(50)` створюється.
 
