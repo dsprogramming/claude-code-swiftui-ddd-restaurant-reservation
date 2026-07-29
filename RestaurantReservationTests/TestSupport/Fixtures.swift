@@ -63,6 +63,34 @@ enum Fixtures {
         return OperatingHours(days: Dictionary(uniqueKeysWithValues: Weekday.allCases.map { ($0, hours as DayHours?) }))
     }
 
+    /// Слот, побудований від довільної фіксованої точки: години тут — зміщення,
+    /// а не стінний час, бо перевірки перетину є чистою арифметикою над `Date`.
+    static func slot(fromHour hour: Int, minutes: Int = 120) throws -> TimeSlot {
+        TimeSlot(
+            start: Date(timeIntervalSince1970: TimeInterval(hour * 3_600)),
+            duration: try ReservationDuration(minutes: minutes)
+        )
+    }
+
+    /// Бронювання можна створити лише через заклад — грант не існує поза `Restaurant.swift`.
+    static func reservation(
+        in restaurant: Restaurant,
+        tableID: DiningTableID,
+        party: Int = 2,
+        slot: TimeSlot,
+        id seed: Int = 1
+    ) throws -> Reservation {
+        guard let reservation = restaurant.issueReservation(
+            id: reservationID(seed),
+            tableID: tableID,
+            party: try PartySize(party),
+            slot: slot
+        ) else {
+            throw FixtureError.tableNotInRestaurant
+        }
+        return reservation
+    }
+
     static func restaurant(
         id seed: Int = 1,
         name: String = "Тест",
@@ -81,4 +109,9 @@ enum Fixtures {
             maxPartySize: try PartySize(maxPartySize)
         )
     }
+}
+
+/// Помилка самої фікстури, а не предметної області: означає, що тест зібрано неправильно.
+enum FixtureError: Error {
+    case tableNotInRestaurant
 }
