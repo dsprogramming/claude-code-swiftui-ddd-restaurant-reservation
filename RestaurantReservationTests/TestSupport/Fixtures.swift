@@ -72,23 +72,32 @@ enum Fixtures {
         )
     }
 
-    /// Бронювання можна створити лише через заклад — грант не існує поза `Restaurant.swift`.
+    /// Бронювання можна створити лише через `Restaurant.reserve` — грант не існує
+    /// поза `Restaurant.swift`, а `reserve` є його єдиним джерелом.
+    ///
+    /// Щоб отримати бронювання на **конкретний** столик, підставляється `FixedTableAllocation`:
+    /// звичайна політика обрала б столик сама, і тест не міг би задати вихідні умови.
+    /// Це і є користь від того, що політика — параметр, а не зашита функція.
+    ///
+    /// `now` за замовчуванням дорівнює початку слота: BR-3 вимагає, щоб слот не був у минулому,
+    /// а рівність — допустима межа.
     static func reservation(
         in restaurant: Restaurant,
         tableID: DiningTableID,
         party: Int = 2,
         slot: TimeSlot,
+        now: Date? = nil,
         id seed: Int = 1
     ) throws -> Reservation {
-        guard let reservation = restaurant.issueReservation(
+        try restaurant.reserve(
             id: reservationID(seed),
-            tableID: tableID,
             party: try PartySize(party),
-            slot: slot
-        ) else {
-            throw FixtureError.tableNotInRestaurant
-        }
-        return reservation
+            slot: slot,
+            blockedBy: [],
+            using: FixedTableAllocation(tableID: tableID),
+            now: now ?? slot.start,
+            calendar: calendar
+        )
     }
 
     static func restaurant(

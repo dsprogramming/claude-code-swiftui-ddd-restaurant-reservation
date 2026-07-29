@@ -55,24 +55,20 @@ struct Restaurant: Identifiable, Hashable, Sendable {
         operatingHours.isOpen(at: instant, in: timeZone, calendar: calendar)
     }
 
-    /// Створює бронювання за столиком цього закладу, **не перевіряючи правил доступності**.
+    /// Створює бронювання за столиком цього закладу, не перевіряючи правил доступності.
     ///
-    /// Повертає `nil`, якщо столик закладу не належить: дозвіл на чужий столик не видається,
-    /// інакше бронювання посилалося б на пару `(ресторан, столик)`, якої не існує.
-    ///
-    /// Це низькорівнева фабрика. На кроці 7 над нею з'явиться `reserve`, що спершу
-    /// виконує BR-3, BR-2, BR-5 і алокацію, після чого метод стане `private`,
-    /// і `reserve` залишиться єдиним входом.
-    func issueReservation(
+    /// `private` навмисно: єдиний вхід — `reserve`, який спершу проганяє всі правила.
+    /// Завдяки цьому `TableGrant` є не перепусткою, а **доказом**, що перевірки пройдені —
+    /// саме існування гранта означає, що BR-3, BR-2, BR-5 і алокація виконані.
+    private func issueReservation(
         id: ReservationID,
-        tableID: DiningTableID,
+        table: DiningTable,
         party: PartySize,
         slot: TimeSlot
-    ) -> Reservation? {
-        guard table(with: tableID) != nil else { return nil }
-        return Reservation(
+    ) -> Reservation {
+        Reservation(
             id: id,
-            grant: TableGrant(restaurantID: self.id, tableID: tableID),
+            grant: TableGrant(restaurantID: self.id, tableID: table.id),
             party: party,
             slot: slot
         )
@@ -84,6 +80,86 @@ struct Restaurant: Identifiable, Hashable, Sendable {
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
+    }
+}
+
+extension Restaurant {
+    /// Перевіряє всі правила бронювання й повертає столик, який буде виділено.
+    ///
+    /// Нічого не створює: використовується екраном деталей для прев'ю доступності,
+    /// тому результат має збігатися з тим, що потім поверне `reserve` — інакше користувач
+    /// побачив би один столик, а отримав інший.
+    ///
+    /// **Порядок перевірок зафіксований** і є частиною контракту, бо запит може порушувати
+    /// кілька правил одразу, а користувач побачить лише першу помилку.
+    /// Обраний порядок веде від найзагальнішого до найконкретнішого:
+    ///
+    /// 1. BR-3 — слот не в минулому; безглуздо повідомляти про зачинений заклад,
+    ///    якщо дата вже минула;
+    /// 2. BR-2 — компанія в межах політики закладу; це властивість запиту, а не часу;
+    /// 3. BR-5 — заклад працює в цей час;
+    /// 4. алокація — BR-6, BR-7, BR-9; єдина перевірка, що залежить від чужих бронювань.
+    ///
+    /// Три параметри передаються ззовні свідомо: `now` — бо домен не читає годинник,
+    /// `existingReservations` — бо агрегат не тягне дані іншого агрегату сам,
+    /// `allocation` — бо політика вибору столика змінна.
+    func checkAvailability(
+        party: PartySize,
+        slot: TimeSlot,
+        blockedBy existingReservations: [Reservation],
+        using allocation: some TableAllocation,
+        now: Date,
+        calendar: Calendar
+    ) throws(ReservationError) -> DiningTable {
+        guard slot.start >= now else { throw .slotInThePast }
+        guard party.value <= maxPartySize.value else { throw .partyTooLarge(max: maxPartySize.value) }
+        guard operatingHours.covers(slot, in: timeZone, calendar: calendar) else { throw .restaurantClosed }
+
+        guard
+            let allocated = allocation.allocate(
+                party: party,
+                slot: slot,
+                among: tables,
+                blockedBy: existingReservations
+            ),
+            let table = table(with: allocated)
+        else {
+            throw .noTableAvailable
+        }
+
+        return table
+    }
+
+    /// Створює бронювання, якщо всі правила виконані.
+    ///
+    /// Реалізований **через** `checkAvailability`, а не паралельно до нього: два набори
+    /// однакових перевірок неминуче розійшлися б, і прев'ю доступності почало б обіцяти те,
+    /// чого бронювання не робить.
+    ///
+    /// Ідентифікатор передається ззовні, бо домен не викликає `UUID()`.
+    ///
+    /// - Important: успіх тут **не** гарантує, що столик справді вільний. Перевірка йде
+    ///   на даних, прочитаних раніше, тож між нею й записом лишається вікно
+    ///   (класичний check-then-act). BR-7 остаточно захищає репозиторій, атомарно
+    ///   всередині свого актора — [Доменна модель, розділ 6](../../../docs/02-Domain-Model.md).
+    func reserve(
+        id: ReservationID,
+        party: PartySize,
+        slot: TimeSlot,
+        blockedBy existingReservations: [Reservation],
+        using allocation: some TableAllocation,
+        now: Date,
+        calendar: Calendar
+    ) throws(ReservationError) -> Reservation {
+        let table = try checkAvailability(
+            party: party,
+            slot: slot,
+            blockedBy: existingReservations,
+            using: allocation,
+            now: now,
+            calendar: calendar
+        )
+        return issueReservation(id: id, table: table, party: party, slot: slot)
     }
 }
 

@@ -247,7 +247,7 @@ CI налаштовується наприкінці, [кроком 22](#кро�
 - [x] `Restaurant.issueReservation(id:tableID:party:slot:)` — низькорівнева фабрика, що видає грант лише на **свій** столик. Без неї крок 5 неможливо було б протестувати: грант не створюється поза `Restaurant.swift` за побудовою.
 - [x] `cancel` реалізований через `status(at:)`, а не через окремі перевірки полів: правило «скасувати можна лише активне» тоді не може розійтися з правилом «як показується статус».
 
-**Тимчасовий стан, що закривається на кроці 7:** `issueReservation` поки `internal`, тож правила доступності можна обійти прямим викликом. Після появи `reserve` метод стає `private`, і `reserve` залишається єдиним входом; тести кроку 5, що ним користуються, перепишуться на `reserve`.
+- [x] ~~**Тимчасовий стан, що закривається на кроці 7:** `issueReservation` поки `internal`~~ — закрито на кроці 7: метод став `private`, тести й фікстури переведені на `reserve`.
 
 **Критерій:** `Reservation` неможливо створити поза `Restaurant.swift`; скасоване бронювання з минулим часом має статус `.cancelled`, не `.completed`.
 
@@ -285,10 +285,19 @@ CI налаштовується наприкінці, [кроком 22](#кро�
 
 **Файли:** `Domain/Entities/Restaurant.swift` (розширення), `Domain/Errors/ReservationError.swift`.
 
-- [ ] `ReservationError`: `slotInThePast`, `partyTooLarge(max:)`, `restaurantClosed`, `noTableAvailable`.
-- [ ] `checkAvailability(...) throws(ReservationError) -> DiningTable` із **фіксованим** порядком перевірок BR-3 → BR-2 → BR-5 → алокація.
-- [ ] `reserve(...) throws(ReservationError) -> Reservation` реалізований **через** `checkAvailability`, без дублювання правил.
-- [ ] Тести з [04-Testing](04-Testing.md#restaurantreserve--checkavailability), включно з тестом на пріоритет помилок.
+- [x] `ReservationError`: `slotInThePast`, `partyTooLarge(max:)`, `restaurantClosed`, `noTableAvailable`.
+- [x] `checkAvailability(...) throws(ReservationError) -> DiningTable` із **фіксованим** порядком перевірок BR-3 → BR-2 → BR-5 → алокація.
+- [x] `reserve(...) throws(ReservationError) -> Reservation` реалізований **через** `checkAvailability`, без дублювання правил.
+- [x] Тести з [04-Testing](04-Testing.md#restaurantreserve--checkavailability), включно з тестом на пріоритет помилок.
+
+Понад список:
+
+- [x] `issueReservation` став `private`, `reserve` — єдиний вхід. `TableGrant` тепер не перепустка, а **доказ**: саме його існування означає, що BR-3, BR-2, BR-5 і алокація пройдені.
+- [x] Пріоритет перевіряється **трьома** тестами, а не одним: минуле над усім, розмір компанії над розкладом, розклад над алокацією. Один тест на найвищий пріоритет залишив би перестановку двох нижніх непоміченою.
+- [x] `checkAvailability` не бере відповідь політики на віру: `table(with: allocated)` перевіряє, що столик справді належить закладу. Некоректна реалізація `TableAllocation` інакше створила б бронювання неіснуючого столика.
+- [x] `FixedTableAllocation` у `TestSupport` — політика з наперед заданою відповіддю, зі спаєм записаних викликів. Дозволяє задавати вихідні умови тесту («хай цей столик буде зайнятий», «хай нічого не знайдеться») і перевіряти, що агрегат передав політиці всі свої столики й усі отримані бронювання без фільтрації.
+- [x] `function_parameter_count` вимкнено в лінтері: у чистому домені довгий список параметрів означає протилежне до того, що ловить правило. `now`, `calendar`, `allocation` і чужі бронювання передаються ззовні саме тому, що агрегат не має права дістати їх самотужки; скоротити список можна лише сховавши залежність усередину.
+- [x] Мутації: перестановка BR-2 і BR-3 валить `errorPriorityIsFixed`, перенесення розкладу після алокації — `scheduleOutranksAllocation`, довіра до відповіді політики — `rejectsAllocationOfUnknownTable` і ще три.
 
 **Критерій:** `checkAvailability` і `reserve` обирають той самий столик для того самого запиту; порядок помилок зафіксований тестом.
 
