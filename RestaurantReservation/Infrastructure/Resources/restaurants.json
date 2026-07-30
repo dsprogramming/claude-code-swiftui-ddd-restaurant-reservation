@@ -1,0 +1,91 @@
+[
+  {
+    "id": "8A1F0C10-0000-4000-8000-000000000001",
+    "name": "Канапа",
+    "address": { "street": "Андріївський узвіз, 19", "city": "Київ" },
+    "timeZone": "Europe/Kyiv",
+    "maxPartySize": 10,
+    "operatingHours": {
+      "monday": { "open": "11:00", "close": "22:00" },
+      "tuesday": { "open": "11:00", "close": "22:00" },
+      "wednesday": { "open": "11:00", "close": "22:00" },
+      "thursday": { "open": "11:00", "close": "23:00" },
+      "friday": { "open": "11:00", "close": "23:00" },
+      "saturday": { "open": "10:00", "close": "23:00" },
+      "sunday": { "open": "10:00", "close": "21:00" }
+    },
+    "tables": [
+      { "id": "8A1F0C10-0001-4000-8000-000000000001", "label": "T1", "seats": 2 },
+      { "id": "8A1F0C10-0001-4000-8000-000000000002", "label": "T2", "seats": 2 },
+      { "id": "8A1F0C10-0001-4000-8000-000000000003", "label": "T3", "seats": 4 },
+      { "id": "8A1F0C10-0001-4000-8000-000000000004", "label": "T4", "seats": 6 },
+      { "id": "8A1F0C10-0001-4000-8000-000000000005", "label": "Тераса 1", "seats": 8 }
+    ]
+  },
+  {
+    "id": "8A1F0C10-0000-4000-8000-000000000002",
+    "name": "Нічна зміна",
+    "address": { "street": "Хрещатик, 46", "city": "Київ" },
+    "timeZone": "Europe/Kyiv",
+    "maxPartySize": 8,
+    "operatingHours": {
+      "monday": { "open": "18:00", "close": "02:00" },
+      "tuesday": { "open": "18:00", "close": "02:00" },
+      "wednesday": { "open": "18:00", "close": "02:00" },
+      "thursday": { "open": "18:00", "close": "03:00" },
+      "friday": { "open": "18:00", "close": "04:00" },
+      "saturday": { "open": "18:00", "close": "04:00" },
+      "sunday": { "open": "18:00", "close": "01:00" }
+    },
+    "tables": [
+      { "id": "8A1F0C10-0002-4000-8000-000000000001", "label": "B1", "seats": 2 },
+      { "id": "8A1F0C10-0002-4000-8000-000000000002", "label": "B2", "seats": 4 },
+      { "id": "8A1F0C10-0002-4000-8000-000000000003", "label": "B3", "seats": 4 },
+      { "id": "8A1F0C10-0002-4000-8000-000000000004", "label": "Лаунж", "seats": 8 }
+    ]
+  },
+  {
+    "id": "8A1F0C10-0000-4000-8000-000000000003",
+    "name": "Ранкова кава",
+    "address": { "street": "Вулиця Сагайдачного, 12", "city": "Київ" },
+    "timeZone": "Europe/Kyiv",
+    "maxPartySize": 6,
+    "operatingHours": {
+      "monday": null,
+      "tuesday": { "open": "08:00", "close": "16:00" },
+      "wednesday": { "open": "08:00", "close": "16:00" },
+      "thursday": { "open": "08:00", "close": "16:00" },
+      "friday": { "open": "08:00", "close": "18:00" },
+      "saturday": { "open": "09:00", "close": "18:00" },
+      "sunday": { "open": "09:00", "close": "15:00" }
+    },
+    "tables": [
+      { "id": "8A1F0C10-0003-4000-8000-000000000001", "label": "K1", "seats": 2 },
+      { "id": "8A1F0C10-0003-4000-8000-000000000002", "label": "K2", "seats": 2 },
+      { "id": "8A1F0C10-0003-4000-8000-000000000003", "label": "K3", "seats": 4 },
+      { "id": "8A1F0C10-0003-4000-8000-000000000004", "label": "K4", "seats": 6 }
+    ]
+  },
+  {
+    "id": "8A1F0C10-0000-4000-8000-000000000004",
+    "name": "Wisła",
+    "address": { "street": "Rynek Główny, 7", "city": "Kraków" },
+    "timeZone": "Europe/Warsaw",
+    "maxPartySize": 12,
+    "operatingHours": {
+      "tuesday": { "open": "12:00", "close": "23:00" },
+      "wednesday": { "open": "12:00", "close": "23:00" },
+      "thursday": { "open": "12:00", "close": "23:00" },
+      "friday": { "open": "12:00", "close": "01:00" },
+      "saturday": { "open": "12:00", "close": "01:00" },
+      "sunday": { "open": "12:00", "close": "21:00" }
+    },
+    "tables": [
+      { "id": "8A1F0C10-0004-4000-8000-000000000001", "label": "W1", "seats": 2 },
+      { "id": "8A1F0C10-0004-4000-8000-000000000002", "label": "W2", "seats": 4 },
+      { "id": "8A1F0C10-0004-4000-8000-000000000003", "label": "W3", "seats": 6 },
+      { "id": "8A1F0C10-0004-4000-8000-000000000004", "label": "W4", "seats": 8 },
+      { "id": "8A1F0C10-0004-4000-8000-000000000005", "label": "W5", "seats": 12 }
+    ]
+  }
+]
