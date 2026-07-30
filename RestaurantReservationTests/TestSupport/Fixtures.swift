@@ -123,4 +123,5 @@ enum Fixtures {
 /// Помилка самої фікстури, а не предметної області: означає, що тест зібрано неправильно.
 enum FixtureError: Error {
     case tableNotInRestaurant
+    case notFound
 }
