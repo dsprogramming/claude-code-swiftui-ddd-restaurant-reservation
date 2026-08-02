@@ -97,6 +97,19 @@ struct JSONRestaurantRepositoryTests {
         }
     }
 
+    /// Четвертий випадок, якого не було в плані: `maxPartySize` проходить той самий шлях,
+    /// що й `seats`, але без тесту правило «невалідний JSON = помилка» трималося на ньому
+    /// лише доти, доки ніхто не обгорнув `try PartySize(...)` у `do/catch` із дефолтом.
+    /// Мутація «підставити 10 замість кинутої помилки» без цього тесту проходила б непоміченою.
+    @Test("некоректна місткість компанії не приймається")
+    func rejectsInvalidMaxPartySize() async {
+        let repository = Self.repository(json: Self.json(maxPartySize: 0))
+
+        await #expect(throws: PartySizeError.notPositive) {
+            try await repository.allRestaurants()
+        }
+    }
+
     @Test("невідомий часовий пояс не приймається")
     func rejectsUnknownTimeZone() async {
         let repository = Self.repository(json: Self.json(timeZone: "Europe/Atlantis"))
@@ -106,11 +119,30 @@ struct JSONRestaurantRepositoryTests {
         }
     }
 
-    @Test("некоректний час у розкладі не приймається", arguments: ["25:00", "10:70", "10", "abc"])
-    func rejectsInvalidTime(_ raw: String) async {
+    /// Два тести замість одного, бо це дві різні природи помилки — [ADR-16](../../docs/03-Architecture.md#adr-16--помилки-формату-відокремлені-від-доменних-мапінг-доменні-не-перепаковує).
+    /// Об'єднаний тест приховував би саме ту межу, заради якої ADR і написаний:
+    /// він був би зеленим і тоді, коли шар JSON перепаковує доменну помилку у власну.
+    /// Кожен аргумент захищає окрему клаузу guard-а, інакше набір ловив би одне й те саме:
+    /// `"abc"` і `"10"` — `parts.count == 2`, `":30"` — `Int(parts[0])`, `"10:"` — `Int(parts[1])`,
+    /// `"10::30"` — аргумент `omittingEmptySubsequences: false`. Без останнього рядок `"10::30"`
+    /// розпався б на два елементи й мовчки прийнявся як 10:30, а решта аргументів лишилась би зеленою.
+    @Test("рядок без форми часу відхиляє парсер", arguments: ["10", "abc", "10:", ":30", "10::30"])
+    func rejectsMalformedTime(_ raw: String) async {
         let repository = Self.repository(json: Self.json(mondayOpen: raw))
 
         await #expect(throws: RestaurantCatalogError.invalidTimeOfDay(raw)) {
+            try await repository.allRestaurants()
+        }
+    }
+
+    /// Перевіряється тип, а не конкретний кейс: предмет цього тесту — **чий** це клас помилки,
+    /// а не який саме інваріант `TimeOfDay` порушено. Друге вже покрито `TimeOfDayTests` кроку 3,
+    /// і дублювати його тут означало б платити двічі за те саме знання.
+    @Test("час, якого не існує, відхиляє домен", arguments: ["25:00", "10:70"])
+    func rejectsImpossibleTime(_ raw: String) async {
+        let repository = Self.repository(json: Self.json(mondayOpen: raw))
+
+        await #expect(throws: TimeOfDayError.self) {
             try await repository.allRestaurants()
         }
     }
@@ -129,6 +161,24 @@ struct JSONRestaurantRepositoryTests {
         let repository = Self.repository(json: Self.json(restaurantID: "не-uuid"))
 
         await #expect(throws: RestaurantCatalogError.invalidIdentifier("не-uuid")) {
+            try await repository.allRestaurants()
+        }
+    }
+
+    /// Ідентифікатор столика розбирається окремим guard-ом від ідентифікатора закладу,
+    /// тому попередній тест його не покриває: мовчазна підстановка нового UUID замість
+    /// кинутої помилки валить лише цей тест і жоден інший.
+    ///
+    /// Значення навмисно відрізняється від `"не-uuid"` у тесті вище: якби обидва були однакові,
+    /// асерт не показував би, який саме guard спрацював.
+    @Test("некоректний ідентифікатор столика не приймається")
+    func rejectsInvalidTableIdentifier() async {
+        let tables = """
+        [{ "id": "теж-не-uuid", "label": "T1", "seats": 2 }]
+        """
+        let repository = Self.repository(json: Self.json(tables: tables))
+
+        await #expect(throws: RestaurantCatalogError.invalidIdentifier("теж-не-uuid")) {
             try await repository.allRestaurants()
         }
     }
@@ -199,6 +249,7 @@ struct JSONRestaurantRepositoryTests {
     private static func json(
         restaurantID: String = restaurantID,
         timeZone: String = "Europe/Kyiv",
+        maxPartySize: Int = 10,
         mondayKey: String = "monday",
         mondayOpen: String = "11:00",
         tables: String = """
@@ -212,7 +263,7 @@ struct JSONRestaurantRepositoryTests {
           "name": "Тест",
           "address": { "street": "Хрещатик, 1", "city": "Київ" },
           "timeZone": "\(timeZone)",
-          "maxPartySize": 10,
+          "maxPartySize": \(maxPartySize),
           "operatingHours": {
             "\(mondayKey)": { "open": "\(mondayOpen)", "close": "22:00" },
             "tuesday": null

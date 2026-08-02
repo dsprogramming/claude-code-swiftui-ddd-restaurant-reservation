@@ -44,8 +44,10 @@ extension RestaurantDTO {
     ///
     /// Помилки не перехоплюються й не перепаковуються: невалідний JSON має завершитися
     /// помилкою, а не силувано створеним агрегатом. Порушення доменних правил
-    /// (`RestaurantError`, `SeatsError`, `PartySizeError`) підіймаються як є —
-    /// вони не стають іншими лише тому, що дані прийшли з файлу.
+    /// (`RestaurantError`, `SeatsError`, `PartySizeError`, `TimeOfDayError`) підіймаються
+    /// як є — вони не стають іншими лише тому, що дані прийшли з файлу.
+    ///
+    /// Правило діє без винятків — [ADR-16](../../../docs/03-Architecture.md#adr-16--помилки-формату-відокремлені-від-доменних-мапінг-доменні-не-перепаковує).
     func makeRestaurant() throws -> Restaurant {
         try Restaurant(
             id: RestaurantID(Self.uuid(from: id)),
@@ -108,6 +110,12 @@ extension DayHoursDTO {
     /// Розбір `"HH:mm"` вручну, без `DateFormatter`: формат фіксований і не залежить
     /// від локалі, а форматер тут дав би залежність від налаштувань пристрою
     /// у місці, де її бути не повинно.
+    ///
+    /// Межа відповідальності проходить по тому, чи можна відповісти **не знаючи доменних
+    /// правил** ([ADR-16](../../../docs/03-Architecture.md#adr-16--помилки-формату-відокремлені-від-доменних-мапінг-доменні-не-перепаковує)).
+    /// `"10"` і `"abc"` не мають форми часу — це бачить парсер, і помилка його.
+    /// `"25:00"` за формою бездоганне; що такої години не існує, знає лише `TimeOfDay`,
+    /// тому `TimeOfDayError` підіймається як є.
     private static func timeOfDay(from raw: String) throws -> TimeOfDay {
         let parts = raw.split(separator: ":", omittingEmptySubsequences: false)
         guard
@@ -118,11 +126,7 @@ extension DayHoursDTO {
             throw RestaurantCatalogError.invalidTimeOfDay(raw)
         }
 
-        do {
-            return try TimeOfDay(hour: hour, minute: minute)
-        } catch {
-            throw RestaurantCatalogError.invalidTimeOfDay(raw)
-        }
+        return try TimeOfDay(hour: hour, minute: minute)
     }
 }
 
