@@ -59,11 +59,15 @@
 xcodebuild -project RestaurantReservation.xcodeproj -scheme RestaurantReservation -destination 'platform=iOS Simulator,name=iPhone 17' build
 ```
 
-Тести:
+Тести — **тільки через скрипт**, не голим `xcodebuild`:
 
 ```bash
-xcodebuild -project RestaurantReservation.xcodeproj -scheme RestaurantReservation -destination 'platform=iOS Simulator,name=iPhone 17' test
+Scripts/test.sh
 ```
+
+Він фіксує симулятор (`iPhone 17`), вимикає паралельні клони й пише повний вивід у лог, шлях до якого друкує наприкінці.
+Голий `xcodebuild test` лишає вибір симулятора за тим, хто запускав, і змушує повторювати прогін заради іншого `grep`.
+Аргументи проходять наскрізь: `Scripts/test.sh --clean`, `Scripts/test.sh -only-testing:… -test-iterations 100`.
 
 Лінтер (під `--strict` будь-яке зауваження блокує):
 

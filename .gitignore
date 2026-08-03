@@ -53,6 +53,13 @@ Packages/
 *.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
 .netrc
 
+# Claude Code
+# Спільна конфігурація (.claude/settings.json, хуки, команди, скіли) лишається у git —
+# це правила проєкту. Персональні перевизначення й дозволи, збережені кнопкою
+# «Yes, don't ask again», ідуть у settings.local.json і в репозиторій не потрапляють:
+# інакше дозвіл, який один розробник дав собі на своїй машині, мовчки поширився б на всю команду.
+.claude/settings.local.json
+
 # Локальні тимчасові файли
 *.log
 *.tmp
