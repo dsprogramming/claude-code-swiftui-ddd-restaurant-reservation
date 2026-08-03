@@ -24,7 +24,8 @@
       "Bash(rm *)",
       "Bash(git checkout *)",
       "Bash(git restore *)",
-      "Bash(git stash *)"
+      "Bash(git stash *)",
+      "Bash(xcodebuild *)"
     ],
 
     "allow": [
@@ -32,7 +33,6 @@
       "Bash(Scripts/check-layers.sh *)",
       "Bash(swiftlint lint *)",
       "Bash(swiftlint version)",
-      "Bash(xcodebuild *)",
       "Bash(xcrun simctl list *)",
       "Bash(xcrun simctl boot *)",
       "Bash(xcrun simctl shutdown *)",
