@@ -22,6 +22,8 @@ STATUS=0
 
 DOMAIN="$SRC/Domain"
 APPLICATION="$SRC/Application"
+ENVIRONMENT="$APPLICATION/Environment"
+APP="$SRC/App"
 INFRASTRUCTURE="$SRC/Infrastructure"
 DESIGN_SYSTEM="$SRC/DesignSystem"
 FEATURES="$SRC/Features"
@@ -34,9 +36,13 @@ report() {
 	STATUS=1
 }
 
-# scan <тека> <ERE> <повідомлення> [тека-виняток]
+# scan <тека> <ERE> <повідомлення> [теки-винятки, по одній на рядок]
+#
+# Винятки розділені переносом рядка, а не пробілом: шлях проєкту може містити пробіл,
+# і поділ по пробілах мовчки перестав би збігатися — вартовий почав би звітувати
+# про власні дозволені файли, а причина була б неочевидною.
 scan() {
-	local dir="$1" pattern="$2" message="$3" exclude="${4:-}"
+	local dir="$1" pattern="$2" message="$3" excludes="${4:-}"
 	[ -d "$dir" ] || return 0
 	local hits
 	hits=$(grep -rnE --include='*.swift' -- "$pattern" "$dir" 2>/dev/null) || return 0
@@ -46,7 +52,13 @@ scan() {
 		local rest="${hit#*:}"
 		local line="${rest%%:*}"
 		local code="${rest#*:}"
-		[ -n "$exclude" ] && [[ "$file" == "$exclude"/* ]] && continue
+		local skipped=0
+		local exclude
+		while IFS= read -r exclude; do
+			[ -n "$exclude" ] || continue
+			[[ "$file" == "$exclude"/* ]] && skipped=1 && break
+		done <<< "$excludes"
+		[ "$skipped" -eq 1 ] && continue
 		# Згадка в коментарі порушенням не є: докстрінг має право пояснювати,
 		# чому саме цей тип тут не використовується.
 		[[ "$code" =~ ^[[:space:]]*(//|\*|/\*) ]] && continue
@@ -120,6 +132,22 @@ scan "$DOMAIN" '\basync\b' \
 	"Domain синхронний; async дозволений лише в Domain/Repositories" \
 	"$DOMAIN/Repositories"
 
+# --- Джерела недетермінізму ---------------------------------------------------
+#
+# Крок 11 вводить `DateProvider` і `ReservationIDGenerator`, і вся їхня користь
+# тримається на тому, що системний час та генерація ідентифікаторів існують у таргеті
+# рівно по одному разу. Перевірка пошуком, зроблена один раз руками, цього не гарантує:
+# наступний `Date()` з'явиться в іншому кроці й не буде помічений. Тому правило живе тут.
+#
+# Domain винесений у виняток не як дозвіл, а тому що на нього діють окремі правила
+# нижче: вони називають доменну причину заборони, і подвійне повідомлення про той самий
+# рядок лише зашумило б вивід.
+
+scan "$SRC" '\b(Date|UUID)\(\)' \
+	"Системний час і генерація ідентифікаторів живуть лише в Application/Environment (крок 11)" \
+	"$ENVIRONMENT
+$DOMAIN"
+
 # --- Application --------------------------------------------------------------
 
 scan "$APPLICATION" '^import SwiftUI' "Application не знає про UI"
@@ -156,21 +184,36 @@ forbid_types "$RESERVATIONS" "$(types_in "$CATALOG")" \
 if [ "${1:-}" = "--self-test" ]; then
 	probe_domain="$DOMAIN/ValueObjects/__LayerGuardProbe.swift"
 	probe_feature="$CATALOG/List/__LayerGuardProbe.swift"
-	trap 'rm -f "$probe_domain" "$probe_feature"' EXIT
+	probe_app="$APP/__LayerGuardProbe.swift"
+	probe_infra="$INFRASTRUCTURE/InMemory/__LayerGuardProbe.swift"
+	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra"' EXIT
 
-	mkdir -p "$(dirname "$probe_domain")" "$(dirname "$probe_feature")"
+	mkdir -p "$(dirname "$probe_domain")" "$(dirname "$probe_feature")" \
+		"$(dirname "$probe_app")" "$(dirname "$probe_infra")"
 	printf 'import SwiftUI\n\nstruct Probe {\n\tlet at = Date()\n}\n' > "$probe_domain"
 	printf 'struct FeatureProbe {\n\tlet repo = InMemoryReservationRepositoryProbe()\n}\n' > "$probe_feature"
+	# Джерело недетермінізму поза Application/Environment — крок 11.
+	printf 'struct AppProbe {\n\tlet id = UUID()\n}\n' > "$probe_app"
 	# Тип, який фіча не має права згадувати, оголошується в Infrastructure.
-	probe_infra="$INFRASTRUCTURE/InMemory/__LayerGuardProbe.swift"
 	printf 'struct InMemoryReservationRepositoryProbe {}\n' > "$probe_infra"
-	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_infra"' EXIT
 
-	if "$0" > /dev/null 2>&1; then
-		echo "САМОПЕРЕВІРКА ПРОВАЛЕНА: вартовий не побачив підкладених порушень"
+	output=$("$0" 2>&1)
+	if [ -z "$output" ]; then
+		echo "САМОПЕРЕВІРКА ПРОВАЛЕНА: вартовий не побачив жодного підкладеного порушення"
 		exit 1
 	fi
-	echo "Самоперевірка пройдена: порушення в Domain і Features виявлені."
+
+	# Ненульовий код виходу довів би лише те, що спрацювало хоч одне правило.
+	# Кожна підкладка перевіряється окремо: інакше правило, що мовчки перестало
+	# працювати, ховається за сусіднім, яке працює.
+	for probe in "$probe_domain" "$probe_feature" "$probe_app"; do
+		if ! grep -qF -- "$probe" <<< "$output"; then
+			echo "САМОПЕРЕВІРКА ПРОВАЛЕНА: порушення в $probe не виявлене"
+			exit 1
+		fi
+	done
+
+	echo "Самоперевірка пройдена: порушення в Domain, Features і App виявлені."
 	exit 0
 fi
 

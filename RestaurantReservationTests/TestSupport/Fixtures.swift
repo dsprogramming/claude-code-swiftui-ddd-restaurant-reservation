@@ -11,8 +11,20 @@ enum Fixtures {
     ///
     /// Побудова з байтів, а не з рядка, навмисна: рядковий ініціалізатор повертає
     /// optional, і будь-який резерв на випадок `nil` мовчки ховав би помилку в самій фікстурі.
+    ///
+    /// Номер займає чотири молодші байти, а не один: `SequentialReservationIDGenerator`
+    /// видає ідентифікатори підряд, і при однобайтовому кодуванні 256-й збігся б із нульовим —
+    /// тест зіткнувся б із повтором ідентифікатора там, де перевіряє щось геть інше.
+    /// Значення для номерів до 255 при цьому не змінились: старші байти для них нульові.
     static func uuid(_ seed: Int) -> UUID {
-        UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, UInt8(truncatingIfNeeded: seed)))
+        let number = UInt32(truncatingIfNeeded: seed)
+        return UUID(uuid: (
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            UInt8(truncatingIfNeeded: number >> 24),
+            UInt8(truncatingIfNeeded: number >> 16),
+            UInt8(truncatingIfNeeded: number >> 8),
+            UInt8(truncatingIfNeeded: number)
+        ))
     }
 
     /// Календар із поясом, свідомо відмінним від поясів, що фігурують у тестах.
