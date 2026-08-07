@@ -223,11 +223,15 @@ struct JSONRestaurantRepositoryTests {
         #expect(restaurant.id == id)
     }
 
-    @Test("невідомий ідентифікатор дає notFound")
+    /// Тип помилки тут значущий, а не лише її наявність: каталог закладів кидає
+    /// помилку **свого** сховища ([ADR-20](../../../docs/03-Architecture.md)).
+    /// Перевірка на `ReservationRepositoryError.notFound` була б зеленою й тоді,
+    /// коли каталог бреше про причину збою — саме так і було до цього кроку.
+    @Test("невідомий ідентифікатор дає помилку каталогу закладів")
     func unknownIdentifierThrows() async {
         let repository = Self.repository(json: Self.validJSON)
 
-        await #expect(throws: ReservationRepositoryError.notFound) {
+        await #expect(throws: RestaurantRepositoryError.notFound) {
             try await repository.restaurant(with: Fixtures.restaurantID(99))
         }
     }

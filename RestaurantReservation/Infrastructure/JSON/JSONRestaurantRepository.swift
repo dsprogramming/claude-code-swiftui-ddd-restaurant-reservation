@@ -38,7 +38,7 @@ actor JSONRestaurantRepository: RestaurantRepository {
     func restaurant(with id: RestaurantID) async throws -> Restaurant {
         let all = try loadIfNeeded()
         guard let found = all.first(where: { $0.id == id }) else {
-            throw ReservationRepositoryError.notFound
+            throw RestaurantRepositoryError.notFound
         }
         return found
     }

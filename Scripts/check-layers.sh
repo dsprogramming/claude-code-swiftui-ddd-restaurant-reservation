@@ -18,6 +18,7 @@ set -uo pipefail
 
 ROOT="${SRCROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 SRC="$ROOT/RestaurantReservation"
+TESTS="$ROOT/RestaurantReservationTests"
 STATUS=0
 
 DOMAIN="$SRC/Domain"
@@ -176,6 +177,20 @@ forbid_types "$CATALOG" "$(types_in "$RESERVATIONS")" \
 forbid_types "$RESERVATIONS" "$(types_in "$CATALOG")" \
 	"Фічі не бачать одна одну: перехід між ними — замикання із залежностей"
 
+# --- Тести Application: справжнє сховище, а не стаб ----------------------------
+#
+# `StubReservationRepository` контрактного набору кроку 10 не проходить: ані BR-7,
+# ані `.duplicateIdentifier` він не перевіряє. Тест оркестрації проти нього лишався б
+# зеленим і для use case, що ігнорує конфлікт бронювань, — тобто правило, заради якого
+# існує весь крок 10, у тестах Application не було б захищене (рядок 8 реєстру боргу).
+#
+# Правило живе тут, а не в домовленості, з тієї ж причини, що й перевірка джерел
+# недетермінізму на кроці 11: кроки 13–14 писатимуть через сховище, і разова
+# дисципліна їх не переживе.
+
+scan "$TESTS/Application" '\bStubReservationRepository\b' \
+	"Тести Application беруть справжній InMemoryReservationRepository (за потреби в RecordingReservationRepository), бо стаб не проходить контракт сховища"
+
 # --- Самоперевірка ------------------------------------------------------------
 #
 # На порожньому проєкті вартовий не має що ловити, тож «скрипт пройшов» ще нічого
@@ -186,16 +201,19 @@ if [ "${1:-}" = "--self-test" ]; then
 	probe_feature="$CATALOG/List/__LayerGuardProbe.swift"
 	probe_app="$APP/__LayerGuardProbe.swift"
 	probe_infra="$INFRASTRUCTURE/InMemory/__LayerGuardProbe.swift"
-	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra"' EXIT
+	probe_tests="$TESTS/Application/__LayerGuardProbe.swift"
+	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra" "$probe_tests"' EXIT
 
 	mkdir -p "$(dirname "$probe_domain")" "$(dirname "$probe_feature")" \
-		"$(dirname "$probe_app")" "$(dirname "$probe_infra")"
+		"$(dirname "$probe_app")" "$(dirname "$probe_infra")" "$(dirname "$probe_tests")"
 	printf 'import SwiftUI\n\nstruct Probe {\n\tlet at = Date()\n}\n' > "$probe_domain"
 	printf 'struct FeatureProbe {\n\tlet repo = InMemoryReservationRepositoryProbe()\n}\n' > "$probe_feature"
 	# Джерело недетермінізму поза Application/Environment — крок 11.
 	printf 'struct AppProbe {\n\tlet id = UUID()\n}\n' > "$probe_app"
 	# Тип, який фіча не має права згадувати, оголошується в Infrastructure.
 	printf 'struct InMemoryReservationRepositoryProbe {}\n' > "$probe_infra"
+	# Стаб сховища в тестах Application — рядок 8 реєстру боргу, крок 12.
+	printf 'struct TestProbe {\n\tlet repo = StubReservationRepository()\n}\n' > "$probe_tests"
 
 	output=$("$0" 2>&1)
 	if [ -z "$output" ]; then
@@ -206,14 +224,14 @@ if [ "${1:-}" = "--self-test" ]; then
 	# Ненульовий код виходу довів би лише те, що спрацювало хоч одне правило.
 	# Кожна підкладка перевіряється окремо: інакше правило, що мовчки перестало
 	# працювати, ховається за сусіднім, яке працює.
-	for probe in "$probe_domain" "$probe_feature" "$probe_app"; do
+	for probe in "$probe_domain" "$probe_feature" "$probe_app" "$probe_tests"; do
 		if ! grep -qF -- "$probe" <<< "$output"; then
 			echo "САМОПЕРЕВІРКА ПРОВАЛЕНА: порушення в $probe не виявлене"
 			exit 1
 		fi
 	done
 
-	echo "Самоперевірка пройдена: порушення в Domain, Features і App виявлені."
+	echo "Самоперевірка пройдена: порушення в Domain, Features, App і тестах Application виявлені."
 	exit 0
 fi
 

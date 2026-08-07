@@ -7,25 +7,59 @@ import Foundation
 /// кроку 10 і його контрактного набору тестів. Ці стаби існують, щоб перевірити
 /// сам контракт: що протоколи реалізовні актором і що доменні значення проходять
 /// через межу ізоляції.
+///
+/// Каталог закладів лишається стабом і в тестах Application, на відміну від сховища
+/// бронювань: `RestaurantRepository` не несе жодного інваріанта, який стаб міг би
+/// відтворити неправильно — він або віддає збережений заклад, або кидає `.notFound`.
+/// Обмеження нижче стосується саме сховища бронювань і саме тому, що там інваріант є.
 actor StubRestaurantRepository: RestaurantRepository {
     private let restaurants: [Restaurant]
+    private let failure: StubRepositoryFailure?
 
-    init(restaurants: [Restaurant]) {
+    /// - Parameter failure: якщо заданий, обидва методи кидають його замість відповіді.
+    ///   Потрібно, щоб перевірити, що use case пропускає помилку сховища крізь себе,
+    ///   а не перетворює її на порожній результат.
+    init(restaurants: [Restaurant], failing failure: StubRepositoryFailure? = nil) {
         self.restaurants = restaurants
+        self.failure = failure
     }
 
     func allRestaurants() async throws -> [Restaurant] {
-        restaurants
+        if let failure { throw failure }
+        return restaurants
     }
 
     func restaurant(with id: RestaurantID) async throws -> Restaurant {
+        if let failure { throw failure }
         guard let found = restaurants.first(where: { $0.id == id }) else {
-            throw FixtureError.notFound
+            throw RestaurantRepositoryError.notFound
         }
         return found
     }
 }
 
+/// Збій сховища, заданий тестом навмисно.
+///
+/// Свідомо **не** доменна й не репозиторійна помилка: тест має довести, що use case
+/// пропускає крізь себе будь-яку помилку сховища, а не лише ту, яку вміє розпізнати.
+/// Якби тут стояв `ReservationError`, перевірка «помилка сховища не стає `.unavailable`»
+/// нічого не доводила б — саме такий тип use case і перетворює на `.unavailable`.
+enum StubRepositoryFailure: Error, Equatable, Sendable {
+    case unavailable
+}
+
+/// Сховище бронювань без жодного інваріанта: `add` тут перезаписує що завгодно.
+///
+/// - Warning: контракту сховища цей тип **не проходить** — ані BR-7, ані
+///   `.duplicateIdentifier` він не перевіряє. Тому тести Application ним не користуються:
+///   тест оркестрації проти нього був би зелений і для use case, що ігнорує конфлікт
+///   бронювань, тобто для порушення саме того правила, заради якого існує крок 10.
+///   Там береться справжній `InMemoryReservationRepository`, за потреби загорнутий
+///   у `RecordingReservationRepository`, а межу тримає вартовий (`Scripts/check-layers.sh`),
+///   а не домовленість — рядок 8 реєстру технічного боргу.
+///
+///   Тут він лишається для контрактних тестів кроку 8, яким потрібна саме реалізація
+///   без поведінки: вони перевіряють, що протокол реалізовний актором.
 actor StubReservationRepository: ReservationRepository {
     private var stored: [ReservationID: Reservation]
 
