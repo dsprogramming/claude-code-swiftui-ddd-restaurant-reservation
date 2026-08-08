@@ -1,7 +1,78 @@
 {
-  "sourceLanguage" : "en",
+  "sourceLanguage" : "uk",
   "strings" : {
-
+    "placeholder.catalog.message" : {
+      "comment" : "Тимчасовий вміст вкладки «Ресторани» на кроці 15; замінюється екраном списку на кроці 16.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Екран ще не готовий: тут буде список закладів із їхніми годинами роботи."
+          }
+        }
+      }
+    },
+    "placeholder.catalog.title" : {
+      "comment" : "Тимчасовий вміст вкладки «Ресторани» на кроці 15; замінюється екраном списку на кроці 16.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каталог ресторанів"
+          }
+        }
+      }
+    },
+    "placeholder.reservations.message" : {
+      "comment" : "Тимчасовий вміст вкладки «Бронювання» на кроці 15; замінюється екраном списку на кроці 18.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Екран ще не готовий: тут буде список ваших бронювань."
+          }
+        }
+      }
+    },
+    "placeholder.reservations.title" : {
+      "comment" : "Тимчасовий вміст вкладки «Бронювання» на кроці 15; замінюється екраном списку на кроці 18.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваші бронювання"
+          }
+        }
+      }
+    },
+    "tab.catalog" : {
+      "comment" : "Заголовок першої вкладки таб-бару.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ресторани"
+          }
+        }
+      }
+    },
+    "tab.reservations" : {
+      "comment" : "Заголовок другої вкладки таб-бару.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бронювання"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

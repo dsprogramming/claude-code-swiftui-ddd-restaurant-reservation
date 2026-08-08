@@ -37,7 +37,11 @@ report() {
 	STATUS=1
 }
 
-# scan <тека> <ERE> <повідомлення> [теки-винятки, по одній на рядок]
+# scan <тека> <ERE> <повідомлення> [винятки, по одному на рядок]
+#
+# Виняток — тека або конкретний файл. Файл потрібен там, де дозвіл виданий одному місцю,
+# а не шару: винятком на теку правило «оточення читається лише в Composition Root» стало б
+# правилом «будь-де в App/», і повідомлення обіцяло б суворість, якої немає.
 #
 # Винятки розділені переносом рядка, а не пробілом: шлях проєкту може містити пробіл,
 # і поділ по пробілах мовчки перестав би збігатися — вартовий почав би звітувати
@@ -57,7 +61,7 @@ scan() {
 		local exclude
 		while IFS= read -r exclude; do
 			[ -n "$exclude" ] || continue
-			[[ "$file" == "$exclude"/* ]] && skipped=1 && break
+			{ [[ "$file" == "$exclude" ]] || [[ "$file" == "$exclude"/* ]]; } && skipped=1 && break
 		done <<< "$excludes"
 		[ "$skipped" -eq 1 ] && continue
 		# Згадка в коментарі порушенням не є: докстрінг має право пояснювати,
@@ -149,6 +153,20 @@ scan "$SRC" '\b(Date|UUID)\(\)' \
 	"$ENVIRONMENT
 $DOMAIN"
 
+# Календар, локаль і часовий пояс пристрою — таке саме джерело недетермінізму, як `Date()`:
+# календар несе пояс і перший день тижня з налаштувань, тож `OperatingHours.covers(_:in:calendar:)`
+# дає на різних календарях різну відповідь для того самого слота. Різниця лише в тому, що
+# `DateProvider` існує (бо `Date()` — виклик), а над `Calendar` абстракції немає й не треба:
+# це значення, і воно передається параметром від Composition Root (ADR-32, крок 15).
+#
+# Правило коштувало двох знайдених помилок — на кроках 4 і 13, обидва рази фікстура брала
+# пояс машини автора, і тест лишався зеленим із неправильної причини. Разова перевірка
+# пошуком їх не спіймала б: другий випадок з'явився через дев'ять кроків після першого.
+
+scan "$SRC" '\b(Calendar|Locale|TimeZone)\.(current|autoupdatingCurrent)\b' \
+	"Оточення пристрою читається лише в App/CompositionRoot.swift; далі Calendar і Locale йдуть параметром (ADR-32)" \
+	"$APP/CompositionRoot.swift"
+
 # --- Application --------------------------------------------------------------
 
 scan "$APPLICATION" '^import SwiftUI' "Application не знає про UI"
@@ -193,6 +211,16 @@ scan "$DESIGN_SYSTEM" \
 
 forbid_types "$FEATURES" "$(types_in "$INFRASTRUCTURE")" \
 	"Фіча не інстанціює інфраструктуру — це робота Composition Root"
+
+# Фіча не бачить рівня застосунку: ані `AppRouter`, ані `AppTab`, ані Composition Root.
+# Правило записане в розділі 7 з кроку 0, але захисту не мало — а ламається воно найлегше
+# з усіх, бо порушення виглядає як зручність: щоб після бронювання відкрити другу вкладку,
+# найкоротший шлях — попросити `AppRouter` у залежностях. Тоді каталог починає знати, що
+# вкладки взагалі існують, і разом із ним про це дізнається кожен його тест і кожне превʼю.
+# Дозволений шлях один — вузьке замикання `@MainActor (ReservationID) -> Void`, у яке
+# Composition Root підставляє `appRouter.showReservation` (крок 17).
+forbid_types "$FEATURES" "$(types_in "$APP")" \
+	"Фіча не знає про рівень застосунку: міжфічний перехід — замикання із залежностей, не AppRouter"
 forbid_types "$CATALOG" "$(types_in "$RESERVATIONS")" \
 	"Фічі не бачать одна одну: перехід між ними — замикання із залежностей"
 forbid_types "$RESERVATIONS" "$(types_in "$CATALOG")" \
@@ -225,11 +253,16 @@ if [ "${1:-}" = "--self-test" ]; then
 	probe_tests="$TESTS/Application/__LayerGuardProbe.swift"
 	probe_design="$DESIGN_SYSTEM/Components/__LayerGuardProbe.swift"
 	probe_strings="$DESIGN_SYSTEM/Components/__LayerGuardStringProbe.swift"
-	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra" "$probe_tests" "$probe_design" "$probe_strings"' EXIT
+	probe_calendar="$CATALOG/List/__LayerGuardCalendarProbe.swift"
+	probe_approuter="$RESERVATIONS/List/__LayerGuardAppRouterProbe.swift"
+	probe_app_calendar="$APP/__LayerGuardAppCalendarProbe.swift"
+	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra" "$probe_tests" "$probe_design" "$probe_strings" "$probe_calendar" "$probe_approuter" "$probe_app_calendar"' EXIT
 
 	mkdir -p "$(dirname "$probe_domain")" "$(dirname "$probe_feature")" \
 		"$(dirname "$probe_app")" "$(dirname "$probe_infra")" "$(dirname "$probe_tests")" \
-		"$(dirname "$probe_design")" "$(dirname "$probe_strings")"
+		"$(dirname "$probe_design")" "$(dirname "$probe_strings")" \
+		"$(dirname "$probe_calendar")" "$(dirname "$probe_approuter")" \
+		"$(dirname "$probe_app_calendar")"
 	printf 'import SwiftUI\n\nstruct Probe {\n\tlet at = Date()\n}\n' > "$probe_domain"
 	printf 'struct FeatureProbe {\n\tlet repo = InMemoryReservationRepositoryProbe()\n}\n' > "$probe_feature"
 	# Джерело недетермінізму поза Application/Environment — крок 11.
@@ -244,6 +277,13 @@ if [ "${1:-}" = "--self-test" ]; then
 	printf 'struct DesignSystemProbe {\n\tlet status: ReservationStatus? = nil\n}\n' > "$probe_design"
 	# Показуваний рядок усередині компонента — ADR-25, крок 14.
 	printf 'struct StringProbe {\n\tlet label = Text("Спробувати ще")\n}\n' > "$probe_strings"
+	# Оточення пристрою поза Composition Root — ADR-32, крок 15.
+	printf 'struct CalendarProbe {\n\tlet calendar = Calendar.current\n}\n' > "$probe_calendar"
+	# Рівень застосунку, видимий фічі, — розділ 7, крок 15.
+	printf 'struct AppRouterProbe {\n\tlet router: AppRouter? = nil\n}\n' > "$probe_approuter"
+	# Виняток для оточення виданий одному файлу, а не теці App/: підкладка лежить поруч
+	# із CompositionRoot і має бути спіймана. Без неї «виняток на теку» виглядав би так само.
+	printf 'struct AppCalendarProbe {\n\tlet locale = Locale.current\n}\n' > "$probe_app_calendar"
 
 	output=$("$0" 2>&1)
 	if [ -z "$output" ]; then
@@ -254,7 +294,8 @@ if [ "${1:-}" = "--self-test" ]; then
 	# Ненульовий код виходу довів би лише те, що спрацювало хоч одне правило.
 	# Кожна підкладка перевіряється окремо: інакше правило, що мовчки перестало
 	# працювати, ховається за сусіднім, яке працює.
-	for probe in "$probe_domain" "$probe_feature" "$probe_app" "$probe_tests" "$probe_design" "$probe_strings"; do
+	for probe in "$probe_domain" "$probe_feature" "$probe_app" "$probe_tests" "$probe_design" \
+		"$probe_strings" "$probe_calendar" "$probe_approuter" "$probe_app_calendar"; do
 		if ! grep -qF -- "$probe" <<< "$output"; then
 			echo "САМОПЕРЕВІРКА ПРОВАЛЕНА: порушення в $probe не виявлене"
 			exit 1

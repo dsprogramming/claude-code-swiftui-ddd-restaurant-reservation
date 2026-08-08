@@ -189,10 +189,10 @@
 				};
 			};
 			buildConfigurationList = 8BDA9CAD301763A200EE817B /* Build configuration list for PBXProject "RestaurantReservation" */;
-			developmentRegion = en;
+			developmentRegion = uk;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				en,
+				uk,
 				Base,
 			);
 			mainGroup = 8BDA9CA9301763A200EE817B;
