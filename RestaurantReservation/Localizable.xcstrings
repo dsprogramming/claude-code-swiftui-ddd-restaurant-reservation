@@ -1,26 +1,170 @@
 {
   "sourceLanguage" : "uk",
   "strings" : {
-    "placeholder.catalog.message" : {
-      "comment" : "Тимчасовий вміст вкладки «Ресторани» на кроці 15; замінюється екраном списку на кроці 16.",
+    "catalog.details.placeholder.message" : {
+      "comment" : "Тимчасовий вміст екрана деталей закладу на кроці 16; замінюється формою бронювання на кроці 17.",
       "extractionState" : "manual",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Екран ще не готовий: тут буде список закладів із їхніми годинами роботи."
+            "value" : "Тут з'являться повний розклад закладу й форма бронювання столика."
           }
         }
       }
     },
-    "placeholder.catalog.title" : {
-      "comment" : "Тимчасовий вміст вкладки «Ресторани» на кроці 15; замінюється екраном списку на кроці 16.",
+    "catalog.details.placeholder.navigationTitle" : {
+      "comment" : "Заголовок панелі навігації на заглушці деталей закладу.",
       "extractionState" : "manual",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Каталог ресторанів"
+            "value" : "Заклад"
+          }
+        }
+      }
+    },
+    "catalog.details.placeholder.title" : {
+      "comment" : "Тимчасовий вміст екрана деталей закладу на кроці 16; замінюється формою бронювання на кроці 17.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Екран ще не готовий"
+          }
+        }
+      }
+    },
+    "catalog.list.address" : {
+      "comment" : "Адреса закладу в рядку списку: %1$@ — вулиця з номером, %2$@ — місто. Порядок частин задає мова.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "catalog.list.empty.message" : {
+      "comment" : "Пояснення порожнього стану списку ресторанів: підказує дію, а не повторює заголовок.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Потягніть список донизу, щоб оновити каталог."
+          }
+        }
+      }
+    },
+    "catalog.list.empty.title" : {
+      "comment" : "Заголовок порожнього стану списку ресторанів.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жодного закладу немає"
+          }
+        }
+      }
+    },
+    "catalog.list.failed.message" : {
+      "comment" : "Повідомлення про невдале завантаження списку ресторанів. Технічної причини користувач не бачить ніколи.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося завантажити список закладів."
+          }
+        }
+      }
+    },
+    "catalog.list.failed.retry" : {
+      "comment" : "Заголовок кнопки повтору на екрані списку ресторанів; описує дію.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спробувати ще"
+          }
+        }
+      }
+    },
+    "catalog.list.hours.allDay" : {
+      "comment" : "Рядок розкладу, коли час відкриття збігається з часом закриття — заклад працює цілодобово.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цілодобово"
+          }
+        }
+      }
+    },
+    "catalog.list.hours.closed" : {
+      "comment" : "Рядок розкладу у вихідний день закладу.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сьогодні зачинено"
+          }
+        }
+      }
+    },
+    "catalog.list.hours.range" : {
+      "comment" : "Розклад закладу на сьогодні: %1$@ — час відкриття, %2$@ — час закриття. Обидва вже відформатовані за локаллю.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "catalog.list.loading" : {
+      "comment" : "Підпис індикатора завантаження на екрані списку ресторанів. Обов'язковий: індикатор без підпису для VoiceOver — елемент без імені.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завантажуємо заклади…"
+          }
+        }
+      }
+    },
+    "catalog.list.status.closed" : {
+      "comment" : "Бейдж стану закладу в рядку списку: зараз зачинено.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зачинено"
+          }
+        }
+      }
+    },
+    "catalog.list.status.open" : {
+      "comment" : "Бейдж стану закладу в рядку списку: зараз відчинено.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відчинено"
           }
         }
       }

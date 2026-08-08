@@ -223,6 +223,20 @@ forbid_types "$FEATURES" "$(types_in "$APP")" \
 	"Фіча не знає про рівень застосунку: міжфічний перехід — замикання із залежностей, не AppRouter"
 forbid_types "$CATALOG" "$(types_in "$RESERVATIONS")" \
 	"Фічі не бачать одна одну: перехід між ними — замикання із залежностей"
+
+# Показуваний рядок у фічі приходить від `ViewStateFactory`, а не з літерала у View.
+#
+# Це двійник правила ADR-25 для DesignSystem, і ламається він так само безшумно:
+# `Text("Ресторани")` компілюється, виглядає правильно й мовчки заводить другий ключ
+# локалізації повз String Catalog — тобто рівно те, що ADR-38 називає своєю причиною.
+# Різниця з правилом DesignSystem одна: `String(localized:)` тут дозволений, бо фабрика
+# стану — саме те місце, якому належить локалізація.
+#
+# Перелік ініціалізаторів явний і неповний за побудовою — див. пояснення в правилі
+# DesignSystem вище; після кроку 21 обидва замінює компілятор.
+scan "$FEATURES" \
+	'(Text|Label|Button|Toggle|Link|TextField|Stepper|Picker|Section)\("|\.(navigationTitle|accessibilityLabel|accessibilityHint|help)\("|\bLocalizedStringKey\b' \
+	"Показуваний рядок у фічі складає ViewStateFactory через String(localized:), а не літерал у View — ADR-38"
 forbid_types "$RESERVATIONS" "$(types_in "$CATALOG")" \
 	"Фічі не бачать одна одну: перехід між ними — замикання із залежностей"
 
@@ -256,13 +270,14 @@ if [ "${1:-}" = "--self-test" ]; then
 	probe_calendar="$CATALOG/List/__LayerGuardCalendarProbe.swift"
 	probe_approuter="$RESERVATIONS/List/__LayerGuardAppRouterProbe.swift"
 	probe_app_calendar="$APP/__LayerGuardAppCalendarProbe.swift"
-	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra" "$probe_tests" "$probe_design" "$probe_strings" "$probe_calendar" "$probe_approuter" "$probe_app_calendar"' EXIT
+	probe_feature_strings="$CATALOG/List/__LayerGuardFeatureStringProbe.swift"
+	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra" "$probe_tests" "$probe_design" "$probe_strings" "$probe_calendar" "$probe_approuter" "$probe_app_calendar" "$probe_feature_strings"' EXIT
 
 	mkdir -p "$(dirname "$probe_domain")" "$(dirname "$probe_feature")" \
 		"$(dirname "$probe_app")" "$(dirname "$probe_infra")" "$(dirname "$probe_tests")" \
 		"$(dirname "$probe_design")" "$(dirname "$probe_strings")" \
 		"$(dirname "$probe_calendar")" "$(dirname "$probe_approuter")" \
-		"$(dirname "$probe_app_calendar")"
+		"$(dirname "$probe_app_calendar")" "$(dirname "$probe_feature_strings")"
 	printf 'import SwiftUI\n\nstruct Probe {\n\tlet at = Date()\n}\n' > "$probe_domain"
 	printf 'struct FeatureProbe {\n\tlet repo = InMemoryReservationRepositoryProbe()\n}\n' > "$probe_feature"
 	# Джерело недетермінізму поза Application/Environment — крок 11.
@@ -284,6 +299,8 @@ if [ "${1:-}" = "--self-test" ]; then
 	# Виняток для оточення виданий одному файлу, а не теці App/: підкладка лежить поруч
 	# із CompositionRoot і має бути спіймана. Без неї «виняток на теку» виглядав би так само.
 	printf 'struct AppCalendarProbe {\n\tlet locale = Locale.current\n}\n' > "$probe_app_calendar"
+	# Показуваний літерал у фічі повз ViewStateFactory — ADR-38, крок 16.
+	printf 'struct FeatureStringProbe {\n\tlet title = Text("Ресторани")\n}\n' > "$probe_feature_strings"
 
 	output=$("$0" 2>&1)
 	if [ -z "$output" ]; then
@@ -295,7 +312,8 @@ if [ "${1:-}" = "--self-test" ]; then
 	# Кожна підкладка перевіряється окремо: інакше правило, що мовчки перестало
 	# працювати, ховається за сусіднім, яке працює.
 	for probe in "$probe_domain" "$probe_feature" "$probe_app" "$probe_tests" "$probe_design" \
-		"$probe_strings" "$probe_calendar" "$probe_approuter" "$probe_app_calendar"; do
+		"$probe_strings" "$probe_calendar" "$probe_approuter" "$probe_app_calendar" \
+		"$probe_feature_strings"; do
 		if ! grep -qF -- "$probe" <<< "$output"; then
 			echo "САМОПЕРЕВІРКА ПРОВАЛЕНА: порушення в $probe не виявлене"
 			exit 1

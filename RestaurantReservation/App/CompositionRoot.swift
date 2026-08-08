@@ -21,7 +21,7 @@ import SwiftUI
 final class CompositionRoot {
     /// Навігація застосунку. Обидва дочірні роутери живуть усередині неї, тому стек
     /// кожної вкладки переживає перемикання.
-    let appRouter = AppRouter()
+    let appRouter: AppRouter
 
     // MARK: - Інфраструктура
 
@@ -51,6 +51,14 @@ final class CompositionRoot {
     let getReservationDetails: any GetReservationDetailsUseCase
     let cancelReservation: any CancelReservationUseCase
 
+    // MARK: - Фічі
+    //
+    // Фабрика — єдина точка входу у фічу: Composition Root знає `makeRootView()` і не знає
+    // ані її ViewModel-ів, ані фабрик стану. Друга фабрика з'явиться на кроці 18 разом
+    // зі своєю фічею.
+
+    private let catalog: RestaurantCatalogFactory
+
     init() {
         let restaurants = JSONRestaurantRepository.bundled()
         let reservations = InMemoryReservationRepository()
@@ -58,7 +66,9 @@ final class CompositionRoot {
         let dateProvider = SystemDateProvider()
         let idGenerator = UUIDReservationIDGenerator()
         let calendar = Calendar.autoupdatingCurrent
+        let appRouter = AppRouter()
 
+        self.appRouter = appRouter
         self.restaurants = restaurants
         self.reservations = reservations
         self.dateProvider = dateProvider
@@ -94,9 +104,21 @@ final class CompositionRoot {
             reservations: reservations,
             dateProvider: dateProvider
         )
+
+        catalog = RestaurantCatalogFactory(
+            dependencies: RestaurantCatalogDependencies(
+                getRestaurants: getRestaurants,
+                dateProvider: dateProvider,
+                // Локаль читається тут і більше ніде: далі вона їде полем `FormattingContext`
+                // (ADR-32, ADR-35). `autoupdatingCurrent` — з тієї ж причини, що й у календаря:
+                // користувач може змінити мову пристрою, не перезапускаючи застосунок.
+                formatting: FormattingContext(locale: .autoupdatingCurrent, calendar: calendar)
+            ),
+            router: appRouter.catalog
+        )
     }
 
     func makeAppView() -> some View {
-        RootTabView(router: appRouter)
+        RootTabView(router: appRouter, catalog: catalog)
     }
 }

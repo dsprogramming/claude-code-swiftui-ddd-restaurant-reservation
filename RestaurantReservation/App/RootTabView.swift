@@ -13,6 +13,10 @@ import SwiftUI
 struct RootTabView: View {
     let router: AppRouter
 
+    /// Фіча приходить готовою фабрикою, а не збирається тут: `RootTabView` не знає ані її
+    /// ViewModel-ів, ані use cases — лише те, що вкладка має корінь.
+    let catalog: RestaurantCatalogFactory
+
     var body: some View {
         // Дочірні роутери оголошені в `AppRouter` як `let` — навмисно: замінити роутер
         // вкладки означало б викинути її стек, а він має пережити весь час роботи застосунку.
@@ -21,17 +25,18 @@ struct RootTabView: View {
         // `@Bindable` бере кожен роутер окремо — і межа лишається там, де вона потрібна:
         // сам об'єкт незамінний, його шлях відкритий на запис, бо `NavigationStack` пише
         // в нього сам при поверненні свайпом.
-        @Bindable var catalog = router.catalog
+        @Bindable var catalogRouter = router.catalog
         @Bindable var reservations = router.reservations
 
         return TabView(selection: tabSelection) {
             Tab("tab.catalog", systemImage: "fork.knife", value: AppTab.catalog) {
-                NavigationStack(path: $catalog.path) {
-                    TabPlaceholderView(
-                        title: String(localized: "placeholder.catalog.title"),
-                        message: String(localized: "placeholder.catalog.message")
-                    )
-                    .navigationTitle(Text("tab.catalog"))
+                NavigationStack(path: $catalogRouter.path) {
+                    // Заголовок кореневого екрана вкладки ставиться тут, а не у фічі:
+                    // він дослівно дорівнює назві вкладки, тобто є хромом застосунку,
+                    // і два незалежні джерела того самого слова розійшлися б при першій
+                    // же правці тексту (ADR-31). Заголовки власних екранів фіча ставить сама.
+                    self.catalog.makeRootView()
+                        .navigationTitle(Text("tab.catalog"))
                 }
             }
 
@@ -68,17 +73,20 @@ struct RootTabView: View {
 }
 
 #if DEBUG
+// Превʼю збирає справжній граф застосунку, а не власний: `RootTabView` тепер приймає
+// фабрику фічі, і зібрана вручну «майже така сама» фабрика перевіряла б розкладку
+// над даними, яких у застосунку немає.
 #Preview("Кореневий екран — світла тема") {
-    RootTabView(router: AppRouter())
+    CompositionRoot().makeAppView()
 }
 
 #Preview("Кореневий екран — темна тема") {
-    RootTabView(router: AppRouter())
+    CompositionRoot().makeAppView()
         .preferredColorScheme(.dark)
 }
 
 #Preview("Кореневий екран — accessibility3") {
-    RootTabView(router: AppRouter())
+    CompositionRoot().makeAppView()
         .dynamicTypeSize(.accessibility3)
 }
 #endif

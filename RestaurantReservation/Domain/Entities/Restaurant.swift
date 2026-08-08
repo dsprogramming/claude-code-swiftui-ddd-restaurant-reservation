@@ -55,6 +55,27 @@ struct Restaurant: Identifiable, Hashable, Sendable {
         operatingHours.isOpen(at: instant, in: timeZone, calendar: calendar)
     }
 
+    /// Розклад доби, у якій перебуває **заклад** у вказану мить; `nil` — вихідний.
+    ///
+    /// Питання «який у вас сьогодні розклад» не має відповіді без вибору доби, а доба
+    /// в закладу своя: о 20:00 UTC у київському закладі ще 15-те, у токійському вже 16-те.
+    /// Метод живе тут, а не в presentation, саме тому: інакше кожен екран, якому потрібен
+    /// сьогоднішній рядок розкладу, самотужки виводив би день тижня — і найпростіший
+    /// спосіб зробити це (взяти добу пристрою) дає правильну відповідь усюди, крім
+    /// закладів у чужому поясі, тобто помиляється рідко й непомітно.
+    ///
+    /// Це **не** те саме, що `isOpen(at:)`: розклад повертається й тоді, коли заклад
+    /// зараз зачинений, бо показати «сьогодні 10:00–22:00» треба о будь-якій годині.
+    func hours(on instant: Date, calendar: Calendar) -> DayHours? {
+        var calendar = calendar
+        calendar.timeZone = timeZone
+
+        guard let weekday = Weekday(calendarWeekday: calendar.component(.weekday, from: instant)) else {
+            return nil
+        }
+        return operatingHours.hours(for: weekday)
+    }
+
     /// Створює бронювання за столиком цього закладу, не перевіряючи правил доступності.
     ///
     /// `private` навмисно: єдиний вхід — `reserve`, який спершу проганяє всі правила.

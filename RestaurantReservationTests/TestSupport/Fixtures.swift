@@ -115,6 +115,7 @@ enum Fixtures {
     static func restaurant(
         id seed: Int = 1,
         name: String = "Тест",
+        address: Address = Address(street: "Хрещатик, 1", city: "Київ"),
         timeZone: TimeZone = .gmt,
         hours: OperatingHours? = nil,
         tables: [DiningTable],
@@ -123,7 +124,7 @@ enum Fixtures {
         try Restaurant(
             id: restaurantID(seed),
             name: name,
-            address: Address(street: "Хрещатик, 1", city: "Київ"),
+            address: address,
             timeZone: timeZone,
             operatingHours: hours ?? (try operatingHours(open: 10, close: 22)),
             tables: tables,

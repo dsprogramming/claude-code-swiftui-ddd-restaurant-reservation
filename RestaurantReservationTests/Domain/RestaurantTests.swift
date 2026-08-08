@@ -73,6 +73,45 @@ struct RestaurantTests {
         #expect(restaurant.isOpen(at: try Self.instant(utcHour: 20), calendar: calendar) == false)
     }
 
+    /// Розклад «на сьогодні» визначається добою закладу, а не добою пристрою.
+    ///
+    /// Мить одна, поясів два: о 20:00 UTC у Києві ще 15-те, а в Токіо вже 16-те.
+    /// Розклад заданий рівно на токійський день, тому заклад у Токіо мусить його побачити,
+    /// а київський — ні. Реалізація, що взяла б день із переданого календаря
+    /// (він у третьому поясі, America/New_York), провалить обидві половини.
+    @Test("розклад на сьогодні береться за добою закладу, а не пристрою")
+    func todayHoursUseRestaurantTimeZone() throws {
+        let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let kyiv = try #require(TimeZone(identifier: "Europe/Kyiv"))
+        let instant = try Self.instant(utcHour: 20)
+        let tokyoWeekday = try #require(
+            Weekday(calendarWeekday: Fixtures.calendar(in: tokyo).component(.weekday, from: instant))
+        )
+        let schedule = OperatingHours(days: [
+            tokyoWeekday: DayHours(open: try TimeOfDay(hour: 10, minute: 0), close: try TimeOfDay(hour: 22, minute: 0))
+        ])
+        let tables = [try Fixtures.table("T1", seats: 4)]
+
+        let inTokyo = try Fixtures.restaurant(timeZone: tokyo, hours: schedule, tables: tables)
+        let inKyiv = try Fixtures.restaurant(timeZone: kyiv, hours: schedule, tables: tables)
+
+        #expect(inTokyo.hours(on: instant, calendar: Fixtures.calendar)?.open.hour == 10)
+        #expect(inKyiv.hours(on: instant, calendar: Fixtures.calendar) == nil)
+    }
+
+    /// Вихідний і «розклад на день відсутній» — те саме за [доменною моделлю](../../docs/02-Domain-Model.md),
+    /// тому обидва дають `nil`, а не порожній інтервал.
+    @Test("у вихідний розкладу на сьогодні немає")
+    func todayHoursAreNilOnDayOff() throws {
+        let restaurant = try Fixtures.restaurant(
+            timeZone: .gmt,
+            hours: OperatingHours(days: [:]),
+            tables: [try Fixtures.table("T1", seats: 4)]
+        )
+
+        #expect(restaurant.hours(on: try Self.instant(utcHour: 15), calendar: Fixtures.calendar) == nil)
+    }
+
     private static func instant(utcHour: Int) throws -> Date {
         var components = DateComponents()
         components.year = 2026
