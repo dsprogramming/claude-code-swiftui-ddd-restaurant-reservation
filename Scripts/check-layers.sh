@@ -168,6 +168,27 @@ forbid_types "$DESIGN_SYSTEM" "$(types_in "$DOMAIN")" \
 	"DesignSystem не знає доменних типів: компонент приймає tone, а не ReservationStatus"
 forbid_types "$DESIGN_SYSTEM" "$(types_in "$APPLICATION")" "DesignSystem не знає про Application"
 
+# ADR-25: компонент не володіє жодним показуваним рядком — усі приходять параметрами
+# й виводяться через `Text(verbatim:)`.
+#
+# Правило живе тут, а не в домовленості, з тієї ж причини, що й попередні два: воно
+# ламається безшумно. `Text("Спробувати ще")` компілюється, виглядає правильно й забирає
+# в екрана можливість сказати «Оновити» — а сам рядок при цьому мовчки стає ключем
+# локалізації, тобто локалізація дістає другого господаря поруч із ViewStateFactory.
+#
+# `Text(verbatim:)` під шаблон не підпадає: перевіряється саме літерал одразу за дужкою.
+#
+# Перелік ініціалізаторів явний, а не «будь-який літерал у теці»: `Image(systemName: "tray")`
+# і `#Preview("Картка — темна тема")` — рядки, яких користувач не читає, і заборона на них
+# зробила б правило шумним рівно там, де воно нічого не захищає.
+# Ціна явного переліку — він неповний за побудовою: SwiftUI-ініціалізаторів із текстом
+# більше, ніж тут названо, і наступний доведеться дописати. Це та сама свідома звуженість,
+# що й у рядку 6 реєстру технічного боргу: після кроку 21 правило замінює компілятор,
+# бо `DesignSystem` стане модулем без доступу до каталогу застосунку.
+scan "$DESIGN_SYSTEM" \
+	'(Text|Label|Button|Toggle|Link|TextField|Stepper|Picker|Section)\("|\.(navigationTitle|accessibilityLabel|accessibilityHint|help)\("|\bLocalizedStringKey\b|String\(localized:' \
+	"DesignSystem не володіє показуваними рядками: рядок приходить параметром і виводиться через Text(verbatim:) — ADR-25"
+
 # --- Features -----------------------------------------------------------------
 
 forbid_types "$FEATURES" "$(types_in "$INFRASTRUCTURE")" \
@@ -202,10 +223,13 @@ if [ "${1:-}" = "--self-test" ]; then
 	probe_app="$APP/__LayerGuardProbe.swift"
 	probe_infra="$INFRASTRUCTURE/InMemory/__LayerGuardProbe.swift"
 	probe_tests="$TESTS/Application/__LayerGuardProbe.swift"
-	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra" "$probe_tests"' EXIT
+	probe_design="$DESIGN_SYSTEM/Components/__LayerGuardProbe.swift"
+	probe_strings="$DESIGN_SYSTEM/Components/__LayerGuardStringProbe.swift"
+	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra" "$probe_tests" "$probe_design" "$probe_strings"' EXIT
 
 	mkdir -p "$(dirname "$probe_domain")" "$(dirname "$probe_feature")" \
-		"$(dirname "$probe_app")" "$(dirname "$probe_infra")" "$(dirname "$probe_tests")"
+		"$(dirname "$probe_app")" "$(dirname "$probe_infra")" "$(dirname "$probe_tests")" \
+		"$(dirname "$probe_design")" "$(dirname "$probe_strings")"
 	printf 'import SwiftUI\n\nstruct Probe {\n\tlet at = Date()\n}\n' > "$probe_domain"
 	printf 'struct FeatureProbe {\n\tlet repo = InMemoryReservationRepositoryProbe()\n}\n' > "$probe_feature"
 	# Джерело недетермінізму поза Application/Environment — крок 11.
@@ -214,6 +238,12 @@ if [ "${1:-}" = "--self-test" ]; then
 	printf 'struct InMemoryReservationRepositoryProbe {}\n' > "$probe_infra"
 	# Стаб сховища в тестах Application — рядок 8 реєстру боргу, крок 12.
 	printf 'struct TestProbe {\n\tlet repo = StubReservationRepository()\n}\n' > "$probe_tests"
+	# Доменний тип у DesignSystem — крок 14. Правила для цієї теки існують із кроку 0,
+	# але доводили лише те, що `forbid_types` виходить із порожньої теки: до кроку 14
+	# у DesignSystem не було жодного .swift-файлу, тож ловити було нічого.
+	printf 'struct DesignSystemProbe {\n\tlet status: ReservationStatus? = nil\n}\n' > "$probe_design"
+	# Показуваний рядок усередині компонента — ADR-25, крок 14.
+	printf 'struct StringProbe {\n\tlet label = Text("Спробувати ще")\n}\n' > "$probe_strings"
 
 	output=$("$0" 2>&1)
 	if [ -z "$output" ]; then
@@ -224,14 +254,14 @@ if [ "${1:-}" = "--self-test" ]; then
 	# Ненульовий код виходу довів би лише те, що спрацювало хоч одне правило.
 	# Кожна підкладка перевіряється окремо: інакше правило, що мовчки перестало
 	# працювати, ховається за сусіднім, яке працює.
-	for probe in "$probe_domain" "$probe_feature" "$probe_app" "$probe_tests"; do
+	for probe in "$probe_domain" "$probe_feature" "$probe_app" "$probe_tests" "$probe_design" "$probe_strings"; do
 		if ! grep -qF -- "$probe" <<< "$output"; then
 			echo "САМОПЕРЕВІРКА ПРОВАЛЕНА: порушення в $probe не виявлене"
 			exit 1
 		fi
 	done
 
-	echo "Самоперевірка пройдена: порушення в Domain, Features, App і тестах Application виявлені."
+	echo "Самоперевірка пройдена: порушення в Domain, DesignSystem, Features, App і тестах Application виявлені."
 	exit 0
 fi
 
