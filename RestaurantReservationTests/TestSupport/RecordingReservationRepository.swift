@@ -9,9 +9,15 @@ import Foundation
 /// який ігнорує конфлікт бронювань: перевірялася б копія правила, а не правило
 /// (рядок 8 реєстру технічного боргу).
 ///
-/// Записує тільки `blockingReservations`: це єдине звернення, аргументи якого use case
-/// **обчислює**, а не отримує ззовні готовими, тож помилитися в них він може, а решта
-/// методів приймає значення, які й так видно в результаті.
+/// Записує три звернення з п'яти: `blockingReservations`, `add` і `update`.
+///
+/// `blockingReservations` — бо це єдиний запит, аргументи якого use case **обчислює**,
+/// а не отримує ззовні готовими, тож помилитися в них він може.
+///
+/// `add` і `update` — бо перевірка «не викликано» через стан сховища неможлива в принципі:
+/// зайвий `update` записав би те саме значення, яке там уже лежить, і сховище виглядало б
+/// точно так само, як якби виклику не було. Читання ж (`allReservations`, `reservation(with:)`)
+/// не записується: їхні аргументи й результат видно в тому, що use case повернув.
 actor RecordingReservationRepository: ReservationRepository {
     /// Аргументи одного запиту блокувальних бронювань.
     ///
@@ -25,6 +31,17 @@ actor RecordingReservationRepository: ReservationRepository {
 
     private let wrapped: any ReservationRepository
     private(set) var blockingQueries: [BlockingQuery] = []
+
+    /// Бронювання, передані в `add`, у порядку викликів.
+    ///
+    /// Записуються **до** делегування, тому невдалий `add` теж лишає слід: тест про
+    /// `.tableAlreadyBooked` перевіряє, що use case спробував записати й зупинився,
+    /// а не що він мовчки нічого не робив.
+    private(set) var added: [Reservation] = []
+
+    /// Бронювання, передані в `update`, у порядку викликів. Записуються до делегування
+    /// з тієї ж причини, що й `added`.
+    private(set) var updated: [Reservation] = []
 
     init(wrapping wrapped: any ReservationRepository) {
         self.wrapped = wrapped
@@ -47,10 +64,12 @@ actor RecordingReservationRepository: ReservationRepository {
     }
 
     func add(_ reservation: Reservation) async throws {
+        added.append(reservation)
         try await wrapped.add(reservation)
     }
 
     func update(_ reservation: Reservation) async throws {
+        updated.append(reservation)
         try await wrapped.update(reservation)
     }
 }
