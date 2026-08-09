@@ -529,26 +529,314 @@
         }
       }
     },
-    "placeholder.reservations.message" : {
-      "comment" : "Тимчасовий вміст вкладки «Бронювання» на кроці 15; замінюється екраном списку на кроці 18.",
+    "reservations.details.placeholder.message" : {
+      "comment" : "Пояснення на тимчасовому екрані деталей бронювання; зникає разом із заглушкою на кроці 19.",
       "extractionState" : "manual",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Екран ще не готовий: тут буде список ваших бронювань."
+            "value" : "Екран ще не готовий: тут буде повна інформація про бронювання й адреса закладу."
           }
         }
       }
     },
-    "placeholder.reservations.title" : {
-      "comment" : "Тимчасовий вміст вкладки «Бронювання» на кроці 15; замінюється екраном списку на кроці 18.",
+    "reservations.details.placeholder.title" : {
+      "comment" : "Заголовок тимчасового екрана деталей бронювання; зникає разом із заглушкою на кроці 19.",
       "extractionState" : "manual",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ваші бронювання"
+            "value" : "Деталі бронювання"
+          }
+        }
+      }
+    },
+    "reservations.list.cancel.confirm.action" : {
+      "comment" : "Кнопка, що підтверджує скасування, у діалозі підтвердження.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скасувати бронювання"
+          }
+        }
+      }
+    },
+    "reservations.list.cancel.confirm.dismiss" : {
+      "comment" : "Кнопка, що закриває діалог підтвердження, не скасовуючи бронювання.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Залишити"
+          }
+        }
+      }
+    },
+    "reservations.list.cancel.confirm.message" : {
+      "comment" : "Пояснення в діалозі підтвердження: чому дія незворотна.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Столик звільниться, і відновити бронювання буде неможливо."
+          }
+        }
+      }
+    },
+    "reservations.list.cancel.confirm.title" : {
+      "comment" : "Заголовок діалогу підтвердження скасування.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скасувати бронювання?"
+          }
+        }
+      }
+    },
+    "reservations.list.cancel.failed.dismiss" : {
+      "comment" : "Кнопка, що закриває алерт про невдале скасування.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зрозуміло"
+          }
+        }
+      }
+    },
+    "reservations.list.cancel.failed.message" : {
+      "comment" : "Текст алерта про невдале скасування. Технічна причина користувачу не показується, і про оновлення списку тут не йдеться: екран його свідомо не перечитує (ADR-45).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бронювання лишилось без змін. Спробуйте ще раз."
+          }
+        }
+      }
+    },
+    "reservations.list.cancel.failed.title" : {
+      "comment" : "Заголовок алерта про невдале скасування бронювання.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося скасувати"
+          }
+        }
+      }
+    },
+    "reservations.list.empty.message" : {
+      "comment" : "Пояснення порожнього стану: куди піти, щоб зробити перше бронювання.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оберіть заклад на вкладці «Ресторани» — бронювання з'явиться тут."
+          }
+        }
+      }
+    },
+    "reservations.list.empty.title" : {
+      "comment" : "Заголовок порожнього стану списку бронювань.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бронювань поки немає"
+          }
+        }
+      }
+    },
+    "reservations.list.failed.message" : {
+      "comment" : "Текст стану помилки на екрані списку бронювань. Технічна причина користувачу не показується.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося завантажити бронювання."
+          }
+        }
+      }
+    },
+    "reservations.list.failed.retry" : {
+      "comment" : "Підпис кнопки повтору в стані помилки на екрані списку бронювань.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спробувати ще"
+          }
+        }
+      }
+    },
+    "reservations.list.loading" : {
+      "comment" : "Підпис індикатора завантаження на екрані списку бронювань.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завантажуємо бронювання…"
+          }
+        }
+      }
+    },
+    "reservations.list.row.cancel" : {
+      "comment" : "Підпис дії скасування у свайпі по рядку; для неактивного бронювання дії немає взагалі.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скасувати"
+          }
+        }
+      }
+    },
+    "reservations.list.row.guests" : {
+      "comment" : "Кількість гостей у рядку списку: %lld — кількість.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld гостя"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld гостей"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld гість"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld гостей"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "reservations.list.row.schedule" : {
+      "comment" : "Дата й час бронювання: %1$@ — день, %2$@ — початок, %3$@ — кінець. Усі три вже відформатовані за локаллю в поясі закладу.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@ – %3$@"
+          }
+        }
+      }
+    },
+    "reservations.list.row.table" : {
+      "comment" : "Мітка столика в рядку списку: %@ — мітка, яку гість чує від адміністратора, наприклад «T3».",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Столик %@"
+          }
+        }
+      }
+    },
+    "reservations.list.row.timeZoneNote" : {
+      "comment" : "Позначка під часом бронювання; з'являється лише тоді, коли пояс закладу відрізняється від поясу пристрою.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "за часом закладу"
+          }
+        }
+      }
+    },
+    "reservations.list.section.active" : {
+      "comment" : "Заголовок секції з бронюваннями, які ще попереду.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Активні"
+          }
+        }
+      }
+    },
+    "reservations.list.section.history" : {
+      "comment" : "Заголовок секції із завершеними й скасованими бронюваннями.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Історія"
+          }
+        }
+      }
+    },
+    "reservations.list.status.active" : {
+      "comment" : "Чип стану бронювання: попереду.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Активне"
+          }
+        }
+      }
+    },
+    "reservations.list.status.cancelled" : {
+      "comment" : "Чип стану бронювання: скасоване користувачем.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скасоване"
+          }
+        }
+      }
+    },
+    "reservations.list.status.completed" : {
+      "comment" : "Чип стану бронювання: час минув.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завершене"
           }
         }
       }

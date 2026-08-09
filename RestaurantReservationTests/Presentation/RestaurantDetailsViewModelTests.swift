@@ -401,7 +401,8 @@ private final class Scene {
             var calendar = Fixtures.calendar
             calendar.firstWeekday = 2
             return calendar
-        }()
+        }(),
+        deviceTimeZone: Fixtures.deviceTimeZone
     )
 
     static let factory = RestaurantDetailsViewStateFactory(formatting: formatting)

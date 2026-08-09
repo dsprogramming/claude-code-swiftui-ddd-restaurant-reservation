@@ -294,14 +294,15 @@ if [ "${1:-}" = "--self-test" ]; then
 	probe_app_calendar="$APP/__LayerGuardAppCalendarProbe.swift"
 	probe_feature_strings="$CATALOG/List/__LayerGuardFeatureStringProbe.swift"
 	probe_feature_locale="$CATALOG/List/__LayerGuardFeatureLocaleProbe.swift"
-	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra" "$probe_tests" "$probe_design" "$probe_strings" "$probe_calendar" "$probe_approuter" "$probe_app_calendar" "$probe_feature_strings" "$probe_feature_locale"' EXIT
+	probe_sibling_feature="$RESERVATIONS/List/__LayerGuardSiblingFeatureProbe.swift"
+	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra" "$probe_tests" "$probe_design" "$probe_strings" "$probe_calendar" "$probe_approuter" "$probe_app_calendar" "$probe_feature_strings" "$probe_feature_locale" "$probe_sibling_feature"' EXIT
 
 	mkdir -p "$(dirname "$probe_domain")" "$(dirname "$probe_feature")" \
 		"$(dirname "$probe_app")" "$(dirname "$probe_infra")" "$(dirname "$probe_tests")" \
 		"$(dirname "$probe_design")" "$(dirname "$probe_strings")" \
 		"$(dirname "$probe_calendar")" "$(dirname "$probe_approuter")" \
 		"$(dirname "$probe_app_calendar")" "$(dirname "$probe_feature_strings")" \
-		"$(dirname "$probe_feature_locale")"
+		"$(dirname "$probe_feature_locale")" "$(dirname "$probe_sibling_feature")"
 	printf 'import SwiftUI\n\nstruct Probe {\n\tlet at = Date()\n}\n' > "$probe_domain"
 	printf 'struct FeatureProbe {\n\tlet repo = InMemoryReservationRepositoryProbe()\n}\n' > "$probe_feature"
 	# Джерело недетермінізму поза Application/Environment — крок 11.
@@ -327,6 +328,12 @@ if [ "${1:-}" = "--self-test" ]; then
 	printf 'struct FeatureStringProbe {\n\tlet title = Text("Ресторани")\n}\n' > "$probe_feature_strings"
 	# Локалізація повз ін'єктовану локаль — ADR-35, крок 17.
 	printf 'struct FeatureLocaleProbe {\n\tlet title = String(localized: "catalog.details.book")\n}\n' > "$probe_feature_locale"
+	# Сусідня фіча, видима зсередини цієї, — розділ 2, крок 18. Дзеркальне правило
+	# (каталог не бачить бронювань) уже довело себе на реальному коді: воно спіймало
+	# вкладений тип з іменем `Section`. Цей же напрямок до кроку 18 не мав ані підкладки,
+	# ані жодного .swift-файлу в теці, тобто доводив лише те, що `forbid_types` виходить
+	# із порожньої теки — та сама прогалина, що знайшлась у DesignSystem на кроці 14.
+	printf 'struct SiblingFeatureProbe {\n\tlet other: RestaurantListViewModel? = nil\n}\n' > "$probe_sibling_feature"
 
 	output=$("$0" 2>&1)
 	if [ -z "$output" ]; then
@@ -339,7 +346,7 @@ if [ "${1:-}" = "--self-test" ]; then
 	# працювати, ховається за сусіднім, яке працює.
 	for probe in "$probe_domain" "$probe_feature" "$probe_app" "$probe_tests" "$probe_design" \
 		"$probe_strings" "$probe_calendar" "$probe_approuter" "$probe_app_calendar" \
-		"$probe_feature_strings" "$probe_feature_locale"; do
+		"$probe_feature_strings" "$probe_feature_locale" "$probe_sibling_feature"; do
 		if ! grep -qF -- "$probe" <<< "$output"; then
 			echo "САМОПЕРЕВІРКА ПРОВАЛЕНА: порушення в $probe не виявлене"
 			exit 1

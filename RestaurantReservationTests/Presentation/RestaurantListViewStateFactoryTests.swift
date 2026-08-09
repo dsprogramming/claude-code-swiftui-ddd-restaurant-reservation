@@ -11,11 +11,19 @@ import Testing
 @Suite("RestaurantListViewStateFactory")
 struct RestaurantListViewStateFactoryTests {
     private static let ukrainian = RestaurantListViewStateFactory(
-        formatting: FormattingContext(locale: Locale(identifier: "uk_UA"), calendar: Fixtures.calendar)
+        formatting: FormattingContext(
+            locale: Locale(identifier: "uk_UA"),
+            calendar: Fixtures.calendar,
+            deviceTimeZone: Fixtures.deviceTimeZone
+        )
     )
 
     private static let american = RestaurantListViewStateFactory(
-        formatting: FormattingContext(locale: Locale(identifier: "en_US"), calendar: Fixtures.calendar)
+        formatting: FormattingContext(
+            locale: Locale(identifier: "en_US"),
+            calendar: Fixtures.calendar,
+            deviceTimeZone: Fixtures.deviceTimeZone
+        )
     )
 
     // MARK: - Стани

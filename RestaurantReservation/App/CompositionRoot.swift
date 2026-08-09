@@ -13,10 +13,11 @@ import SwiftUI
 /// параметром, а не береться з `Calendar.current` у місці вжитку
 /// ([ADR-32](../../docs/03-Architecture.md)).
 ///
-/// **Що цей тип збирає, а що ні.**
-/// [Крок 15](../../docs/05-Development-Plan.md) доводить граф до use cases; залежності фіч
-/// і фабрики екранів з'являються разом зі своїми фічами на кроках 16 і 18, бо їхні типи
-/// оголошує фіча, а не Composition Root. До того вкладки показують тимчасовий вміст.
+/// **Що цей тип збирає.**
+/// Увесь граф: сховища, оточення, use cases, залежності обох фіч і їхні фабрики.
+/// Типи залежностей оголошує фіча, а не Composition Root, тому кожна пара «залежності +
+/// фабрика» з'являлася тут разом зі своєю фічею — каталог на [кроці 16](../../docs/05-Development-Plan.md),
+/// бронювання на [кроці 18](../../docs/05-Development-Plan.md).
 @MainActor
 final class CompositionRoot {
     /// Навігація застосунку. Обидва дочірні роутери живуть усередині неї, тому стек
@@ -40,25 +41,40 @@ final class CompositionRoot {
 
     // MARK: - Use cases
     //
-    // Внутрішні, а не приватні: це і є зібраний граф, з якого кроки 16 і 18 наберуть
-    // залежності своїх фіч. Тест `CompositionRootTests` бере їх звідси й проганяє каталог
-    // наскрізь — інакше «ресурс поклали в бандл» перевірялося б лише запуском на симуляторі.
+    // Внутрішні, а не приватні: це і є зібраний граф, з якого фічі набирають свої залежності.
+    // Тест `CompositionRootTests` бере їх звідси й проганяє каталог наскрізь — інакше
+    // «ресурс поклали в бандл» перевірялося б лише запуском на симуляторі.
+    //
+    // Зібраний граф лежить одним значенням, а назовні дивиться сімома іменами: `init` через
+    // це лишається списком того, **з чого** складається застосунок, не перетворюючись
+    // на інструкцію складання кожної частини.
 
-    let getRestaurants: any GetRestaurantsUseCase
-    let getRestaurant: any GetRestaurantUseCase
-    let getAvailability: any GetRestaurantAvailabilityUseCase
-    let bookTable: any BookTableUseCase
-    let getReservations: any GetReservationsUseCase
-    let getReservationDetails: any GetReservationDetailsUseCase
-    let cancelReservation: any CancelReservationUseCase
+    private let useCases: UseCases
+
+    var getRestaurants: any GetRestaurantsUseCase { useCases.getRestaurants }
+    var getRestaurant: any GetRestaurantUseCase { useCases.getRestaurant }
+    var getAvailability: any GetRestaurantAvailabilityUseCase { useCases.getAvailability }
+    var bookTable: any BookTableUseCase { useCases.bookTable }
+    var getReservations: any GetReservationsUseCase { useCases.getReservations }
+    var getReservationDetails: any GetReservationDetailsUseCase { useCases.getReservationDetails }
+    var cancelReservation: any CancelReservationUseCase { useCases.cancelReservation }
+
+    /// Число на бейджі вкладки «Бронювання».
+    ///
+    /// Живе тут, бо його читає `RootTabView`, а пише фіча — і зустрітись їм більше ніде
+    /// ([ADR-44](../../docs/03-Architecture.md)).
+    let reservationsBadge: ReservationsBadge
 
     // MARK: - Фічі
     //
     // Фабрика — єдина точка входу у фічу: Composition Root знає `makeRootView()` і не знає
-    // ані її ViewModel-ів, ані фабрик стану. Друга фабрика з'явиться на кроці 18 разом
-    // зі своєю фічею.
+    // ані її ViewModel-ів, ані фабрик стану.
 
     private let catalog: RestaurantCatalogFactory
+
+    /// Ім'я з суфіксом, бо `reservations` вище вже зайняте сховищем: два різні поняття
+    /// в одному типі не мають ділити назву, навіть коли контекст їх розрізняє.
+    private let reservationsFeature: ReservationsFactory
 
     init() {
         let restaurants = JSONRestaurantRepository.bundled()
@@ -67,6 +83,15 @@ final class CompositionRoot {
         let dateProvider = SystemDateProvider()
         let idGenerator = UUIDReservationIDGenerator()
         let calendar = Calendar.autoupdatingCurrent
+        // Локаль і пояс читаються тут і більше ніде: далі вони їдуть полями `FormattingContext`
+        // (ADR-32, ADR-35). `autoupdatingCurrent` — з тієї ж причини, що й у календаря:
+        // користувач може змінити мову або пояс, не перезапускаючи застосунок, і знімок,
+        // зроблений на старті, показував би позначку «за часом закладу» там, де вона вже зайва.
+        let formatting = FormattingContext(
+            locale: .autoupdatingCurrent,
+            calendar: calendar,
+            deviceTimeZone: .autoupdatingCurrent
+        )
         let appRouter = AppRouter()
 
         self.appRouter = appRouter
@@ -76,16 +101,7 @@ final class CompositionRoot {
         self.idGenerator = idGenerator
         self.calendar = calendar
 
-        getRestaurants = DefaultGetRestaurantsUseCase(restaurants: restaurants)
-        getRestaurant = DefaultGetRestaurantUseCase(restaurants: restaurants)
-        getAvailability = DefaultGetRestaurantAvailabilityUseCase(
-            restaurants: restaurants,
-            reservations: reservations,
-            allocation: allocation,
-            dateProvider: dateProvider,
-            calendar: calendar
-        )
-        bookTable = DefaultBookTableUseCase(
+        let useCases = Self.makeUseCases(
             restaurants: restaurants,
             reservations: reservations,
             allocation: allocation,
@@ -93,31 +109,100 @@ final class CompositionRoot {
             idGenerator: idGenerator,
             calendar: calendar
         )
-        getReservations = DefaultGetReservationsUseCase(
-            reservations: reservations,
-            restaurants: restaurants,
-            dateProvider: dateProvider
-        )
-        getReservationDetails = DefaultGetReservationDetailsUseCase(
-            reservations: reservations,
-            restaurants: restaurants
-        )
-        cancelReservation = DefaultCancelReservationUseCase(
-            reservations: reservations,
-            dateProvider: dateProvider
-        )
+        let badge = ReservationsBadge()
 
-        catalog = RestaurantCatalogFactory(
-            dependencies: RestaurantCatalogDependencies(
-                getRestaurants: getRestaurants,
-                getRestaurant: getRestaurant,
-                getAvailability: getAvailability,
-                bookTable: bookTable,
+        self.useCases = useCases
+        reservationsBadge = badge
+
+        catalog = Self.makeCatalog(
+            useCases: useCases,
+            dateProvider: dateProvider,
+            formatting: formatting,
+            appRouter: appRouter
+        )
+        reservationsFeature = Self.makeReservations(
+            useCases: useCases,
+            dateProvider: dateProvider,
+            formatting: formatting,
+            badge: badge,
+            router: appRouter.reservations
+        )
+    }
+
+    /// Сім use case-ів одним значенням.
+    ///
+    /// Структура, а не сім параметрів у кожній фабриці фічі: фіча однаково бере з графа
+    /// лише те, що назвала у своїх `Dependencies`, і довгий список тут нічого не захищав би,
+    /// зате розходився б із графом при кожному новому use case.
+    private struct UseCases {
+        let getRestaurants: any GetRestaurantsUseCase
+        let getRestaurant: any GetRestaurantUseCase
+        let getAvailability: any GetRestaurantAvailabilityUseCase
+        let bookTable: any BookTableUseCase
+        let getReservations: any GetReservationsUseCase
+        let getReservationDetails: any GetReservationDetailsUseCase
+        let cancelReservation: any CancelReservationUseCase
+    }
+
+    private static func makeUseCases(
+        restaurants: any RestaurantRepository,
+        reservations: any ReservationRepository,
+        allocation: any TableAllocation,
+        dateProvider: any DateProvider,
+        idGenerator: any ReservationIDGenerator,
+        calendar: Calendar
+    ) -> UseCases {
+        UseCases(
+            getRestaurants: DefaultGetRestaurantsUseCase(restaurants: restaurants),
+            getRestaurant: DefaultGetRestaurantUseCase(restaurants: restaurants),
+            getAvailability: DefaultGetRestaurantAvailabilityUseCase(
+                restaurants: restaurants,
+                reservations: reservations,
+                allocation: allocation,
                 dateProvider: dateProvider,
-                // Локаль читається тут і більше ніде: далі вона їде полем `FormattingContext`
-                // (ADR-32, ADR-35). `autoupdatingCurrent` — з тієї ж причини, що й у календаря:
-                // користувач може змінити мову пристрою, не перезапускаючи застосунок.
-                formatting: FormattingContext(locale: .autoupdatingCurrent, calendar: calendar),
+                calendar: calendar
+            ),
+            bookTable: DefaultBookTableUseCase(
+                restaurants: restaurants,
+                reservations: reservations,
+                allocation: allocation,
+                dateProvider: dateProvider,
+                idGenerator: idGenerator,
+                calendar: calendar
+            ),
+            getReservations: DefaultGetReservationsUseCase(
+                reservations: reservations,
+                restaurants: restaurants,
+                dateProvider: dateProvider
+            ),
+            getReservationDetails: DefaultGetReservationDetailsUseCase(
+                reservations: reservations,
+                restaurants: restaurants
+            ),
+            cancelReservation: DefaultCancelReservationUseCase(
+                reservations: reservations,
+                dateProvider: dateProvider
+            )
+        )
+    }
+
+    /// Збірка фічі винесена з `init` окремим методом, бо разом вони не вміщаються
+    /// в межу довжини функції — і це не примха лінтера: `init` має читатись як список
+    /// того, з чого складається застосунок, а не як інструкція складання кожної частини.
+    private static func makeCatalog(
+        useCases: UseCases,
+        dateProvider: any DateProvider,
+        formatting: FormattingContext,
+        appRouter: AppRouter
+    ) -> RestaurantCatalogFactory {
+        RestaurantCatalogFactory(
+            dependencies: RestaurantCatalogDependencies(
+                getRestaurants: useCases.getRestaurants,
+                getRestaurant: useCases.getRestaurant,
+                getAvailability: useCases.getAvailability,
+                bookTable: useCases.bookTable,
+                dateProvider: dateProvider,
+                formatting: formatting,
                 // Єдине місце, де дві фічі зустрічаються, — і зустрічаються вони тут, а не
                 // одна в одній: каталог отримує вузьке замикання й не знає, що станеться далі
                 // ([ADR-34](../../docs/03-Architecture.md)).
@@ -127,7 +212,34 @@ final class CompositionRoot {
         )
     }
 
+    private static func makeReservations(
+        useCases: UseCases,
+        dateProvider: any DateProvider,
+        formatting: FormattingContext,
+        badge: ReservationsBadge,
+        router: ReservationsRouter
+    ) -> ReservationsFactory {
+        ReservationsFactory(
+            dependencies: ReservationsDependencies(
+                getReservations: useCases.getReservations,
+                cancelReservation: useCases.cancelReservation,
+                dateProvider: dateProvider,
+                formatting: formatting,
+                // Друге місце, де фіча щось повідомляє назовні, — і воно так само вузьке,
+                // як `onReservationCreated`: фіча передає число й не знає ані про вкладки,
+                // ані про те, що з ним станеться далі ([ADR-44](../../docs/03-Architecture.md)).
+                onActiveCountChanged: badge.update(activeCount:)
+            ),
+            router: router
+        )
+    }
+
     func makeAppView() -> some View {
-        RootTabView(router: appRouter, catalog: catalog)
+        RootTabView(
+            router: appRouter,
+            catalog: catalog,
+            reservations: reservationsFeature,
+            badge: reservationsBadge
+        )
     }
 }

@@ -12,7 +12,11 @@ import Testing
 @Suite("RestaurantListViewModel")
 struct RestaurantListViewModelTests {
     private static let factory = RestaurantListViewStateFactory(
-        formatting: FormattingContext(locale: Locale(identifier: "uk_UA"), calendar: Fixtures.calendar)
+        formatting: FormattingContext(
+            locale: Locale(identifier: "uk_UA"),
+            calendar: Fixtures.calendar,
+            deviceTimeZone: Fixtures.deviceTimeZone
+        )
     )
 
     // MARK: - Життєвий цикл

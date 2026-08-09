@@ -235,7 +235,8 @@ struct RestaurantDetailsViewStateFactoryTests {
         let american = RestaurantDetailsViewStateFactory(
             formatting: FormattingContext(
                 locale: Locale(identifier: "en_US"),
-                calendar: Fixtures.calendar
+                calendar: Fixtures.calendar,
+                deviceTimeZone: Fixtures.deviceTimeZone
             )
         )
         let restaurant = try Fixtures.restaurant(
@@ -265,7 +266,11 @@ struct RestaurantDetailsViewStateFactoryTests {
     // MARK: - Допоміжне
 
     private static let factory = RestaurantDetailsViewStateFactory(
-        formatting: FormattingContext(locale: Locale(identifier: "uk_UA"), calendar: calendar)
+        formatting: FormattingContext(
+            locale: Locale(identifier: "uk_UA"),
+            calendar: calendar,
+            deviceTimeZone: Fixtures.deviceTimeZone
+        )
     )
 
     /// Календар із **явним** першим днем тижня.

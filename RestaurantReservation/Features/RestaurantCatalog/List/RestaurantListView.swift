@@ -166,9 +166,12 @@ private enum RestaurantListPreview {
     /// обидва тони бейджа — на живому годиннику превʼю показувало б то один, то обидва.
     static let now = Date(timeIntervalSince1970: 1_781_000_000)
 
+    /// Пояс пристрою збігається з поясом закладів фікстури: цей екран позначки поясу
+    /// не показує, і розбіжність тут лише вигадала б умову, якої превʼю не ілюструє.
     static let formatting = FormattingContext(
         locale: Locale(identifier: "uk_UA"),
-        calendar: Calendar(identifier: .gregorian)
+        calendar: Calendar(identifier: .gregorian),
+        deviceTimeZone: TimeZone(identifier: "Europe/Kyiv") ?? .gmt
     )
 
     /// Побудова агрегату кидає, а превʼю не має де показати помилку фікстури: порожній

@@ -13,9 +13,14 @@ import SwiftUI
 struct RootTabView: View {
     let router: AppRouter
 
-    /// Фіча приходить готовою фабрикою, а не збирається тут: `RootTabView` не знає ані її
+    /// Фічі приходять готовими фабриками, а не збираються тут: `RootTabView` не знає ані їхніх
     /// ViewModel-ів, ані use cases — лише те, що вкладка має корінь.
     let catalog: RestaurantCatalogFactory
+    let reservations: ReservationsFactory
+
+    /// Число на бейджі. Приходить окремим об'єктом, бо пише в нього фіча, а читає ця View,
+    /// і зустрічаються вони в Composition Root ([ADR-44](../../docs/03-Architecture.md)).
+    let badge: ReservationsBadge
 
     var body: some View {
         // Дочірні роутери оголошені в `AppRouter` як `let` — навмисно: замінити роутер
@@ -26,7 +31,7 @@ struct RootTabView: View {
         // сам об'єкт незамінний, його шлях відкритий на запис, бо `NavigationStack` пише
         // в нього сам при поверненні свайпом.
         @Bindable var catalogRouter = router.catalog
-        @Bindable var reservations = router.reservations
+        @Bindable var reservationsRouter = router.reservations
 
         return TabView(selection: tabSelection) {
             Tab("tab.catalog", systemImage: "fork.knife", value: AppTab.catalog) {
@@ -41,14 +46,14 @@ struct RootTabView: View {
             }
 
             Tab("tab.reservations", systemImage: "calendar", value: AppTab.reservations) {
-                NavigationStack(path: $reservations.path) {
-                    TabPlaceholderView(
-                        title: String(localized: "placeholder.reservations.title"),
-                        message: String(localized: "placeholder.reservations.message")
-                    )
-                    .navigationTitle(Text("tab.reservations"))
+                NavigationStack(path: $reservationsRouter.path) {
+                    self.reservations.makeRootView()
+                        .navigationTitle(Text("tab.reservations"))
                 }
             }
+            // Нуль SwiftUI не малює взагалі, і це рівно та поведінка, яка потрібна:
+            // порожній кружечок над вкладкою повідомляв би про відсутність новин.
+            .badge(badge.activeCount)
         }
     }
 

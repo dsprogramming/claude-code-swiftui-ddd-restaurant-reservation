@@ -334,9 +334,12 @@ private enum RestaurantDetailsPreview {
     /// щоб обидва екрани показували один і той самий день.
     static let now = Date(timeIntervalSince1970: 1_781_000_000)
 
+    /// Пояс пристрою збігається з поясом закладу фікстури — з тієї ж причини, що в превʼю
+    /// списку: позначку поясу показує лише екран бронювань.
     static let formatting = FormattingContext(
         locale: Locale(identifier: "uk_UA"),
-        calendar: Calendar(identifier: .gregorian)
+        calendar: Calendar(identifier: .gregorian),
+        deviceTimeZone: TimeZone(identifier: "Europe/Kyiv") ?? .gmt
     )
 
     static func view(_ outcome: PreviewGetAvailabilityUseCase.Outcome) -> some View {

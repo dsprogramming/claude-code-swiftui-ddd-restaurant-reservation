@@ -41,6 +41,14 @@ enum Fixtures {
         return calendar
     }
 
+    /// Пояс «пристрою» для `FormattingContext` — той, у якому нібито дивиться користувач.
+    ///
+    /// Відмінний і від `.gmt`, у якому стоять заклади фікстур, і від поясу машини автора:
+    /// позначка «за часом закладу» ([ADR-46](../../../docs/03-Architecture.md)) похідна
+    /// від **пари** поясів, тому збіг будь-якого з них із поясом машини зробив би тест
+    /// зеленим із неправильної причини. Та сама помилка вже траплялась на кроках 4 і 13.
+    static let deviceTimeZone = TimeZone(identifier: "America/New_York") ?? .gmt
+
     /// Календар, прив'язаний до конкретного поясу, — для побудови й розбору дат у тесті,
     /// коли потрібен саме цей пояс, а не «якийсь».
     static func calendar(in timeZone: TimeZone) -> Calendar {
@@ -109,6 +117,35 @@ enum Fixtures {
             using: FixedTableAllocation(tableID: tableID),
             now: now ?? slot.start,
             calendar: calendar
+        )
+    }
+
+    /// Зведення про бронювання — вхід усіх тестів екрана бронювань.
+    ///
+    /// Будується через `Restaurant.reserve`, як і саме бронювання: підробити зведення
+    /// в обхід перевірок неможливо, бо його ініціалізатор звіряє заклад і столик.
+    ///
+    /// - Parameter cancelledAt: мить скасування; `nil` — бронювання не скасовували.
+    ///   Скасування робить домен, а не підміна поля: правило «скасувати можна лише активне»
+    ///   має діяти й у фікстурі, інакше тест побудував би стан, неможливий у застосунку.
+    static func summary(
+        in restaurant: Restaurant,
+        slot: TimeSlot,
+        party: Int = 2,
+        cancelledAt: Date? = nil,
+        id seed: Int = 1
+    ) throws -> ReservationSummary {
+        let booked = try reservation(
+            in: restaurant,
+            tableID: restaurant.tables[0].id,
+            party: party,
+            slot: slot,
+            id: seed
+        )
+
+        return try ReservationSummary(
+            reservation: try cancelledAt.map { try booked.cancel(at: $0) } ?? booked,
+            restaurant: restaurant
         )
     }
 
