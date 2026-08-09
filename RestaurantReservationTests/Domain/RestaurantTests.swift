@@ -112,6 +112,26 @@ struct RestaurantTests {
         #expect(restaurant.hours(on: try Self.instant(utcHour: 15), calendar: Fixtures.calendar) == nil)
     }
 
+    /// Та сама мить і ті самі два пояси, що в тесті розкладу, — але питання інше.
+    ///
+    /// Тижневий розклад на екрані деталей мусить позначити рядок «сьогодні», і день для цієї
+    /// позначки береться в закладі, а не в пристрої: о 20:00 UTC київський заклад ще в середу,
+    /// токійський уже в четвер. Реалізація, що взяла б день із переданого календаря
+    /// (він у третьому поясі), дала б обом однакову відповідь і провалила б порівняння.
+    @Test("день тижня береться за добою закладу, а не пристрою")
+    func weekdayUsesRestaurantTimeZone() throws {
+        let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let kyiv = try #require(TimeZone(identifier: "Europe/Kyiv"))
+        let instant = try Self.instant(utcHour: 20)
+        let tables = [try Fixtures.table("T1", seats: 4)]
+
+        let inTokyo = try Fixtures.restaurant(timeZone: tokyo, tables: tables)
+        let inKyiv = try Fixtures.restaurant(timeZone: kyiv, tables: tables)
+
+        #expect(inTokyo.weekday(on: instant, calendar: Fixtures.calendar) == .thursday)
+        #expect(inKyiv.weekday(on: instant, calendar: Fixtures.calendar) == .wednesday)
+    }
+
     private static func instant(utcHour: Int) throws -> Date {
         var components = DateComponents()
         components.year = 2026

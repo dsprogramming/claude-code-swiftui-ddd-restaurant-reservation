@@ -13,6 +13,15 @@ import Foundation
 struct RestaurantListViewStateFactory: Sendable {
     let formatting: FormattingContext
 
+    /// Форматування години спільне з екраном деталей, слова навколо неї — ні:
+    /// «Сьогодні зачинено» має сенс лише в рядку про сьогодні, тому лишається тут.
+    private let time: TimeOfDayText
+
+    init(formatting: FormattingContext) {
+        self.formatting = formatting
+        time = TimeOfDayText(formatting: formatting)
+    }
+
     /// Стан до першої відповіді сховища.
     ///
     /// Підпис індикатора складає фабрика, хоч він і не залежить від даних: інакше цей
@@ -91,28 +100,8 @@ struct RestaurantListViewStateFactory: Sendable {
 
         return String(
             localized: "catalog.list.hours.range",
-            defaultValue: "\(text(for: hours.open)) – \(text(for: hours.close))",
+            defaultValue: "\(time(hours.open)) – \(time(hours.close))",
             locale: formatting.locale
         )
-    }
-
-    /// `TimeOfDay` не має ані дати, ані поясу — так записано в самому типі, — тому й
-    /// форматується без них: мить береться від початку епохи, а пояс форматера фіксований
-    /// у GMT, щоб стінний час збігся з годиною й хвилиною значення.
-    ///
-    /// Ручної конкатенації тут немає свідомо: 12-годинний формат, роздільник і порядок
-    /// частин задає локаль ([Архітектура, розділ 11](../../../../docs/03-Architecture.md)),
-    /// і саме тому вона ін'єктована, а не взята з пристрою.
-    private func text(for time: TimeOfDay) -> String {
-        Date(timeIntervalSince1970: TimeInterval(time.minutesSinceMidnight * 60))
-            .formatted(
-                Date.FormatStyle(
-                    date: .omitted,
-                    time: .shortened,
-                    locale: formatting.locale,
-                    calendar: formatting.calendar,
-                    timeZone: .gmt
-                )
-            )
     }
 }

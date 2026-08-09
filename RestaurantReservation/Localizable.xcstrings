@@ -1,38 +1,398 @@
 {
   "sourceLanguage" : "uk",
   "strings" : {
-    "catalog.details.placeholder.message" : {
-      "comment" : "Тимчасовий вміст екрана деталей закладу на кроці 16; замінюється формою бронювання на кроці 17.",
+    "catalog.details.address" : {
+      "comment" : "Адреса закладу на екрані деталей: %1$@ — вулиця з номером, %2$@ — місто. Порядок частин задає локаль.",
       "extractionState" : "manual",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Тут з'являться повний розклад закладу й форма бронювання столика."
+            "value" : "%1$@, %2$@"
           }
         }
       }
     },
-    "catalog.details.placeholder.navigationTitle" : {
-      "comment" : "Заголовок панелі навігації на заглушці деталей закладу.",
+    "catalog.details.availability.evaluating" : {
+      "comment" : "Підпис, поки триває перевірка доступності столика за обраними параметрами.",
       "extractionState" : "manual",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Заклад"
+            "value" : "Перевіряємо доступність…"
           }
         }
       }
     },
-    "catalog.details.placeholder.title" : {
-      "comment" : "Тимчасовий вміст екрана деталей закладу на кроці 16; замінюється формою бронювання на кроці 17.",
+    "catalog.details.availability.seats" : {
+      "comment" : "Місткість виділеного столика: %lld — кількість місць.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld місце"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld місця"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld місць"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld місць"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "catalog.details.availability.table" : {
+      "comment" : "Мітка виділеного столика: %@ — мітка, яку гість чує від адміністратора, наприклад «T3».",
       "extractionState" : "manual",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Екран ще не готовий"
+            "value" : "Столик %@"
+          }
+        }
+      }
+    },
+    "catalog.details.book" : {
+      "comment" : "Заголовок головної кнопки екрана деталей: створити бронювання за обраними параметрами.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Забронювати"
+          }
+        }
+      }
+    },
+    "catalog.details.booking" : {
+      "comment" : "Заголовок головної кнопки, поки триває створення бронювання.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бронюємо…"
+          }
+        }
+      }
+    },
+    "catalog.details.error.availabilityFailed" : {
+      "comment" : "Відмова під формою, коли перевірку доступності не вдалося виконати через збій сховища.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося перевірити доступність. Спробуйте ще раз."
+          }
+        }
+      }
+    },
+    "catalog.details.error.bookingFailed" : {
+      "comment" : "Відмова під формою, коли бронювання не вдалося зберегти через збій сховища.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося створити бронювання. Спробуйте ще раз."
+          }
+        }
+      }
+    },
+    "catalog.details.error.invalidTime" : {
+      "comment" : "Відмова біля поля часу, коли обраної години в цю добу не існує — ніч переходу на літній час.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Такого часу в цю добу немає. Оберіть інший."
+          }
+        }
+      }
+    },
+    "catalog.details.error.noTableAvailable" : {
+      "comment" : "Відмова BR-6/BR-7 під формою: жоден придатний столик не вільний саме для цієї комбінації параметрів, тому повідомлення не належить окремому полю.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На цей час немає вільного столика для такої компанії."
+          }
+        }
+      }
+    },
+    "catalog.details.error.partyTooLarge" : {
+      "comment" : "Відмова BR-2 біля поля кількості гостей: %lld — найбільша компанія, яку приймає заклад.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Заклад приймає щонайбільше %lld гостя."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Заклад приймає щонайбільше %lld гостя."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Заклад приймає щонайбільше %lld гостей."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Заклад приймає щонайбільше %lld гостей."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "catalog.details.error.restaurantClosed" : {
+      "comment" : "Відмова BR-5 біля поля часу: у цей час заклад не працює.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У цей час заклад зачинений."
+          }
+        }
+      }
+    },
+    "catalog.details.error.slotInThePast" : {
+      "comment" : "Відмова BR-3 біля поля дати: обраний час уже минув.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оберіть час, який ще не настав."
+          }
+        }
+      }
+    },
+    "catalog.details.error.tableAlreadyBooked" : {
+      "comment" : "Відмова під формою, коли столик зайняли між перевіркою доступності й підтвердженням бронювання.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Столик щойно зайняли. Доступність оновлено."
+          }
+        }
+      }
+    },
+    "catalog.details.failed.message" : {
+      "comment" : "Повідомлення про невдале завантаження закладу. Технічна причина користувачу не показується.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося завантажити заклад."
+          }
+        }
+      }
+    },
+    "catalog.details.failed.retry" : {
+      "comment" : "Заголовок кнопки повтору на екрані деталей закладу; описує дію, а не стан.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спробувати ще"
+          }
+        }
+      }
+    },
+    "catalog.details.form.date" : {
+      "comment" : "Підпис поля вибору дати в формі бронювання.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дата"
+          }
+        }
+      }
+    },
+    "catalog.details.form.duration" : {
+      "comment" : "Підпис поля вибору тривалості бронювання.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тривалість"
+          }
+        }
+      }
+    },
+    "catalog.details.form.guests" : {
+      "comment" : "Підпис поля вибору кількості гостей.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Гості"
+          }
+        }
+      }
+    },
+    "catalog.details.form.guests.value" : {
+      "comment" : "Обрана кількість гостей поруч зі степером: %lld — кількість.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld гість"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld гостя"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld гостей"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld гостей"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "catalog.details.form.time" : {
+      "comment" : "Підпис поля вибору часу початку в формі бронювання.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Час"
+          }
+        }
+      }
+    },
+    "catalog.details.form.title" : {
+      "comment" : "Заголовок секції з формою бронювання столика.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бронювання"
+          }
+        }
+      }
+    },
+    "catalog.details.loading" : {
+      "comment" : "Підпис індикатора завантаження на екрані деталей закладу.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завантажуємо заклад…"
+          }
+        }
+      }
+    },
+    "catalog.details.schedule.allDay" : {
+      "comment" : "Рядок тижневого розкладу, коли час відкриття збігається з часом закриття, тобто заклад працює цілодобово.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цілодобово"
+          }
+        }
+      }
+    },
+    "catalog.details.schedule.dayOff" : {
+      "comment" : "Рядок тижневого розкладу у день, коли заклад не працює. На відміну від списку, слова «сьогодні» тут бути не може: рядок стосується будь-якого дня тижня.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вихідний"
+          }
+        }
+      }
+    },
+    "catalog.details.schedule.range" : {
+      "comment" : "Робочі години дня в тижневому розкладі: %1$@ — час відкриття, %2$@ — час закриття. Обидва вже відформатовані за локаллю.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "catalog.details.schedule.title" : {
+      "comment" : "Заголовок секції з тижневим розкладом роботи закладу.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Розклад роботи"
           }
         }
       }

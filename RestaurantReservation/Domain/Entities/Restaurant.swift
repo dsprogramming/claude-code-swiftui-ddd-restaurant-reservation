@@ -67,13 +67,24 @@ struct Restaurant: Identifiable, Hashable, Sendable {
     /// Це **не** те саме, що `isOpen(at:)`: розклад повертається й тоді, коли заклад
     /// зараз зачинений, бо показати «сьогодні 10:00–22:00» треба о будь-якій годині.
     func hours(on instant: Date, calendar: Calendar) -> DayHours? {
+        guard let weekday = weekday(on: instant, calendar: calendar) else { return nil }
+        return operatingHours.hours(for: weekday)
+    }
+
+    /// День тижня, у якому перебуває **заклад** у вказану мить.
+    ///
+    /// Та сама причина, що й у `hours(on:)`, застосована до окремого питання: екран деталей
+    /// показує весь тижневий розклад і мусить позначити в ньому сьогоднішній рядок, а «сьогодні»
+    /// в закладу своє. Виводити день у presentation означало б, що найпростіший спосіб
+    /// (узяти добу пристрою) дає правильну відповідь усюди, крім закладів у чужому поясі.
+    ///
+    /// `nil` можливий лише тоді, коли календар віддав компонент поза `1...7`, — стан,
+    /// якого `Foundation` не створює, але тип системи про це не знає.
+    func weekday(on instant: Date, calendar: Calendar) -> Weekday? {
         var calendar = calendar
         calendar.timeZone = timeZone
 
-        guard let weekday = Weekday(calendarWeekday: calendar.component(.weekday, from: instant)) else {
-            return nil
-        }
-        return operatingHours.hours(for: weekday)
+        return Weekday(calendarWeekday: calendar.component(.weekday, from: instant))
     }
 
     /// Створює бронювання за столиком цього закладу, не перевіряючи правил доступності.

@@ -46,11 +46,17 @@ report() {
 # Винятки розділені переносом рядка, а не пробілом: шлях проєкту може містити пробіл,
 # і поділ по пробілах мовчки перестав би збігатися — вартовий почав би звітувати
 # про власні дозволені файли, а причина була б неочевидною.
+# `absent` описує правило виду «якщо є A, то в тому самому рядку мусить бути й B».
+# Окремий аргумент, а не хитрий шаблон: ERE не вміє заперечувати підрядок, і спроба
+# виразити «немає locale:» через альтернації дала б регулярку, яку ніхто не перечитає.
 scan() {
-	local dir="$1" pattern="$2" message="$3" excludes="${4:-}"
+	local dir="$1" pattern="$2" message="$3" excludes="${4:-}" absent="${5:-}"
 	[ -d "$dir" ] || return 0
 	local hits
 	hits=$(grep -rnE --include='*.swift' -- "$pattern" "$dir" 2>/dev/null) || return 0
+	if [ -n "$absent" ]; then
+		hits=$(grep -vE -- "$absent" <<< "$hits") || return 0
+	fi
 	while IFS= read -r hit; do
 		[ -n "$hit" ] || continue
 		local file="${hit%%:*}"
@@ -237,6 +243,22 @@ forbid_types "$CATALOG" "$(types_in "$RESERVATIONS")" \
 scan "$FEATURES" \
 	'(Text|Label|Button|Toggle|Link|TextField|Stepper|Picker|Section)\("|\.(navigationTitle|accessibilityLabel|accessibilityHint|help)\("|\bLocalizedStringKey\b' \
 	"Показуваний рядок у фічі складає ViewStateFactory через String(localized:), а не літерал у View — ADR-38"
+
+# Локалізація бере ін'єктовану локаль, а не локаль пристрою.
+#
+# Крок 16 знайшов це порушення вже після коду: заглушка деталей кликала `String(localized:)`
+# без `locale:` і мовчки брала налаштування пристрою — тобто обходила `FormattingContext`,
+# чию обіцянку сам же ADR-35 і декларує. Різниці на екрані немає, доки Composition Root
+# віддає `.autoupdatingCurrent`, тому тестом це не ловиться взагалі: обидві реалізації
+# дають той самий текст. Ловиться лише читанням коду — отже, має ловитись інструментом.
+#
+# Правило рядкове, тому бачить лише однорядкову форму виклику; багаторядкові з іменованими
+# аргументами воно пропускає — і їх зараз більшість. Записано рядком 15 реєстру технічного
+# боргу, зі своїм погашенням: на відміну від сусіднього правила ADR-25, крок 21 цей клас
+# не закриває, бо модульна межа не бачить пропущеного аргументу.
+scan "$FEATURES" 'String\(localized:' \
+	"Локалізація у фічі бере ін'єктовану локаль: String(localized:…, locale: formatting.locale) — ADR-35" \
+	"" 'locale:'
 forbid_types "$RESERVATIONS" "$(types_in "$CATALOG")" \
 	"Фічі не бачать одна одну: перехід між ними — замикання із залежностей"
 
@@ -271,13 +293,15 @@ if [ "${1:-}" = "--self-test" ]; then
 	probe_approuter="$RESERVATIONS/List/__LayerGuardAppRouterProbe.swift"
 	probe_app_calendar="$APP/__LayerGuardAppCalendarProbe.swift"
 	probe_feature_strings="$CATALOG/List/__LayerGuardFeatureStringProbe.swift"
-	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra" "$probe_tests" "$probe_design" "$probe_strings" "$probe_calendar" "$probe_approuter" "$probe_app_calendar" "$probe_feature_strings"' EXIT
+	probe_feature_locale="$CATALOG/List/__LayerGuardFeatureLocaleProbe.swift"
+	trap 'rm -f "$probe_domain" "$probe_feature" "$probe_app" "$probe_infra" "$probe_tests" "$probe_design" "$probe_strings" "$probe_calendar" "$probe_approuter" "$probe_app_calendar" "$probe_feature_strings" "$probe_feature_locale"' EXIT
 
 	mkdir -p "$(dirname "$probe_domain")" "$(dirname "$probe_feature")" \
 		"$(dirname "$probe_app")" "$(dirname "$probe_infra")" "$(dirname "$probe_tests")" \
 		"$(dirname "$probe_design")" "$(dirname "$probe_strings")" \
 		"$(dirname "$probe_calendar")" "$(dirname "$probe_approuter")" \
-		"$(dirname "$probe_app_calendar")" "$(dirname "$probe_feature_strings")"
+		"$(dirname "$probe_app_calendar")" "$(dirname "$probe_feature_strings")" \
+		"$(dirname "$probe_feature_locale")"
 	printf 'import SwiftUI\n\nstruct Probe {\n\tlet at = Date()\n}\n' > "$probe_domain"
 	printf 'struct FeatureProbe {\n\tlet repo = InMemoryReservationRepositoryProbe()\n}\n' > "$probe_feature"
 	# Джерело недетермінізму поза Application/Environment — крок 11.
@@ -301,6 +325,8 @@ if [ "${1:-}" = "--self-test" ]; then
 	printf 'struct AppCalendarProbe {\n\tlet locale = Locale.current\n}\n' > "$probe_app_calendar"
 	# Показуваний літерал у фічі повз ViewStateFactory — ADR-38, крок 16.
 	printf 'struct FeatureStringProbe {\n\tlet title = Text("Ресторани")\n}\n' > "$probe_feature_strings"
+	# Локалізація повз ін'єктовану локаль — ADR-35, крок 17.
+	printf 'struct FeatureLocaleProbe {\n\tlet title = String(localized: "catalog.details.book")\n}\n' > "$probe_feature_locale"
 
 	output=$("$0" 2>&1)
 	if [ -z "$output" ]; then
@@ -313,7 +339,7 @@ if [ "${1:-}" = "--self-test" ]; then
 	# працювати, ховається за сусіднім, яке працює.
 	for probe in "$probe_domain" "$probe_feature" "$probe_app" "$probe_tests" "$probe_design" \
 		"$probe_strings" "$probe_calendar" "$probe_approuter" "$probe_app_calendar" \
-		"$probe_feature_strings"; do
+		"$probe_feature_strings" "$probe_feature_locale"; do
 		if ! grep -qF -- "$probe" <<< "$output"; then
 			echo "САМОПЕРЕВІРКА ПРОВАЛЕНА: порушення в $probe не виявлене"
 			exit 1

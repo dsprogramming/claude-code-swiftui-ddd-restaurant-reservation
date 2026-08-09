@@ -45,6 +45,7 @@ final class CompositionRoot {
     // наскрізь — інакше «ресурс поклали в бандл» перевірялося б лише запуском на симуляторі.
 
     let getRestaurants: any GetRestaurantsUseCase
+    let getRestaurant: any GetRestaurantUseCase
     let getAvailability: any GetRestaurantAvailabilityUseCase
     let bookTable: any BookTableUseCase
     let getReservations: any GetReservationsUseCase
@@ -76,6 +77,7 @@ final class CompositionRoot {
         self.calendar = calendar
 
         getRestaurants = DefaultGetRestaurantsUseCase(restaurants: restaurants)
+        getRestaurant = DefaultGetRestaurantUseCase(restaurants: restaurants)
         getAvailability = DefaultGetRestaurantAvailabilityUseCase(
             restaurants: restaurants,
             reservations: reservations,
@@ -108,11 +110,18 @@ final class CompositionRoot {
         catalog = RestaurantCatalogFactory(
             dependencies: RestaurantCatalogDependencies(
                 getRestaurants: getRestaurants,
+                getRestaurant: getRestaurant,
+                getAvailability: getAvailability,
+                bookTable: bookTable,
                 dateProvider: dateProvider,
                 // Локаль читається тут і більше ніде: далі вона їде полем `FormattingContext`
                 // (ADR-32, ADR-35). `autoupdatingCurrent` — з тієї ж причини, що й у календаря:
                 // користувач може змінити мову пристрою, не перезапускаючи застосунок.
-                formatting: FormattingContext(locale: .autoupdatingCurrent, calendar: calendar)
+                formatting: FormattingContext(locale: .autoupdatingCurrent, calendar: calendar),
+                // Єдине місце, де дві фічі зустрічаються, — і зустрічаються вони тут, а не
+                // одна в одній: каталог отримує вузьке замикання й не знає, що станеться далі
+                // ([ADR-34](../../docs/03-Architecture.md)).
+                onReservationCreated: appRouter.showReservation
             ),
             router: appRouter.catalog
         )
