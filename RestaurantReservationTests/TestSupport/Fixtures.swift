@@ -149,6 +149,29 @@ enum Fixtures {
         )
     }
 
+    /// Деталі бронювання — вхід усіх тестів однойменного екрана.
+    ///
+    /// Будуються з того самого зведення, що й рядок списку ([ADR-22](../../../docs/03-Architecture.md)):
+    /// власного набору полів у `ReservationDetails` немає, тому й фікстура не має другого
+    /// способу його зібрати.
+    static func details(
+        in restaurant: Restaurant,
+        slot: TimeSlot,
+        party: Int = 2,
+        cancelledAt: Date? = nil,
+        id seed: Int = 1
+    ) throws -> ReservationDetails {
+        let summary = try summary(
+            in: restaurant,
+            slot: slot,
+            party: party,
+            cancelledAt: cancelledAt,
+            id: seed
+        )
+
+        return try ReservationDetails(reservation: summary.reservation, restaurant: restaurant)
+    }
+
     static func restaurant(
         id seed: Int = 1,
         name: String = "Тест",

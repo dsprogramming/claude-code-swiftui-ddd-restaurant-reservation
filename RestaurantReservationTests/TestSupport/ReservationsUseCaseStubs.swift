@@ -73,6 +73,56 @@ final class GetReservationsUseCaseStub: GetReservationsUseCase {
     }
 }
 
+/// Деталі одного бронювання з наперед заданою відповіддю й лічильником звернень.
+///
+/// Відповідь **змінна** з тієї ж причини, що й у списку: після успішного скасування екран
+/// перечитує деталі, і без другої, іншої відповіді неможливо перевірити, що показане
+/// оновилось. Змінює її стаб скасування — так само, як у застосунку це робить сховище.
+///
+/// Журнал запитаних ідентифікаторів доводить, що екран питає **своє** бронювання: без нього
+/// реалізація, яка читає перше-ліпше, лишалась би зеленою.
+final class GetReservationDetailsUseCaseStub: GetReservationDetailsUseCase {
+    enum StubError: Error, Equatable {
+        case unavailable
+    }
+
+    private let details: Mutex<ReservationDetails?>
+    private let error: Mutex<StubError?>
+    private let ids = Mutex<[ReservationID]>([])
+
+    /// Кого запитували, у порядку звернень. Довжина — половина перевірки повтору:
+    /// без неї «стан повернувся в `.loaded`» був би зелений і для екрана, що показав кеш.
+    var requestedIDs: [ReservationID] { ids.withLock { $0 } }
+
+    var callCount: Int { requestedIDs.count }
+
+    init(details: ReservationDetails? = nil, failingWith error: StubError? = nil) {
+        self.details = Mutex(details)
+        self.error = Mutex(error)
+    }
+
+    func replace(with details: ReservationDetails) {
+        self.details.withLock { $0 = details }
+    }
+
+    func fail(with error: StubError?) {
+        self.error.withLock { $0 = error }
+    }
+
+    func execute(reservationID: ReservationID) async throws -> ReservationDetails {
+        ids.withLock { $0.append(reservationID) }
+
+        if let error = error.withLock({ $0 }) {
+            throw error
+        }
+        guard let details = details.withLock({ $0 }) else {
+            throw StubError.unavailable
+        }
+
+        return details
+    }
+}
+
 /// Скасування з наперед заданим результатом, журналом запитів і побічною дією.
 ///
 /// Журнал ідентифікаторів — не надмірність: він єдиний доводить, що діалог підтвердження

@@ -145,8 +145,8 @@ struct RestaurantDetailsViewStateFactory: Sendable {
         return .enabled(title: title)
     }
 
-    private func form(for restaurant: Restaurant, guests: Int) -> RestaurantDetailsViewState.Form {
-        RestaurantDetailsViewState.Form(
+    private func form(for restaurant: Restaurant, guests: Int) -> RestaurantDetailsViewState.BookingForm {
+        RestaurantDetailsViewState.BookingForm(
             title: localized("catalog.details.form.title"),
             dateTitle: localized("catalog.details.form.date"),
             timeTitle: localized("catalog.details.form.time"),

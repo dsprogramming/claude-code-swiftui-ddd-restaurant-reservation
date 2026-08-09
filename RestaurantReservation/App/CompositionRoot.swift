@@ -222,6 +222,7 @@ final class CompositionRoot {
         ReservationsFactory(
             dependencies: ReservationsDependencies(
                 getReservations: useCases.getReservations,
+                getReservationDetails: useCases.getReservationDetails,
                 cancelReservation: useCases.cancelReservation,
                 dateProvider: dateProvider,
                 formatting: formatting,

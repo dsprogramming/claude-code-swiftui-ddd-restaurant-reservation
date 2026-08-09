@@ -75,7 +75,11 @@ extension RestaurantDetailsViewState {
     }
 
     /// Підписи й межі елементів керування формою.
-    struct Form: Sendable, Equatable {
+    ///
+    /// Ім'я з префіксом, а не просто `Form`: тип-однойменець `SwiftUI.Form` читається
+    /// двозначно всередині View й у сусідній фічі — те саме, що вже коштувало
+    /// [кроку 18](../../../../docs/05-Development-Plan.md) перейменування `Section`.
+    struct BookingForm: Sendable, Equatable {
         let title: String
         let dateTitle: String
         let timeTitle: String
@@ -109,7 +113,7 @@ extension RestaurantDetailsViewState {
         let address: String
         let scheduleTitle: String
         let schedule: [ScheduleRow]
-        let form: Form
+        let form: BookingForm
         let availability: Availability
         let action: Action
 

@@ -31,4 +31,30 @@ final class ReservationsRouter {
     func popToRoot() {
         path.removeAll()
     }
+
+    // MARK: - Підтвердження скасування
+
+    /// Підтвердження, відкрите саме цим екраном; `nil` — його відкрив інший або ніхто.
+    ///
+    /// Правило належності живе тут, а не в кожній ViewModel окремо
+    /// ([ADR-47](../../../../docs/03-Architecture.md)): модальний стан належить **вкладці**,
+    /// тому питання «чий він» має одну відповідь на обидва екрани, а не дві однакові.
+    func confirmation(from source: ReservationsSheet.Source) -> ReservationID? {
+        guard case .cancellationConfirmation(let id, source) = sheet else { return nil }
+        return id
+    }
+
+    func showConfirmation(_ id: ReservationID, from source: ReservationsSheet.Source) {
+        sheet = .cancellationConfirmation(id, from: source)
+    }
+
+    /// Закриває підтвердження, лише якщо воно належить цьому екрану.
+    ///
+    /// Перевірка не зайва: біндинг показу є в обох екранів стека, і безумовне присвоєння
+    /// `nil` дало б екрану право закрити діалог, якого він не відкривав.
+    func dismissConfirmation(from source: ReservationsSheet.Source) {
+        guard confirmation(from: source) != nil else { return }
+
+        sheet = nil
+    }
 }

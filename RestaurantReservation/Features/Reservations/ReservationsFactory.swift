@@ -38,19 +38,20 @@ struct ReservationsFactory {
     /// дані й відновитися з переходу, у якому доменного об'єкта не існує
     /// ([Архітектура, розділ 5](../../../docs/03-Architecture.md)).
     ///
-    /// Поки що заглушка — справжній екран будує [крок 19](../../../docs/05-Development-Plan.md).
-    /// Ідентифікатор їй не потрібен, і саме тому він тут **не** ігнорується мовчки:
-    /// підпис методу вже правильний, змінюється лише те, що він повертає.
+    /// Виклик `makeDetailsViewModel` відкладає `@autoclosure` в `ReservationDetailsView.init` —
+    /// з тієї ж причини, що й на кореневому екрані.
     func makeReservationDetailsView(reservationID: ReservationID) -> some View {
-        ReservationDetailsPlaceholderView(
-            title: String(
-                localized: "reservations.details.placeholder.title",
-                locale: dependencies.formatting.locale
-            ),
-            message: String(
-                localized: "reservations.details.placeholder.message",
-                locale: dependencies.formatting.locale
-            )
+        ReservationDetailsView(viewModel: makeDetailsViewModel(reservationID: reservationID))
+    }
+
+    private func makeDetailsViewModel(reservationID: ReservationID) -> ReservationDetailsViewModel {
+        ReservationDetailsViewModel(
+            reservationID: reservationID,
+            getReservationDetails: dependencies.getReservationDetails,
+            cancelReservation: dependencies.cancelReservation,
+            stateFactory: ReservationDetailsViewStateFactory(formatting: dependencies.formatting),
+            dateProvider: dependencies.dateProvider,
+            router: router
         )
     }
 

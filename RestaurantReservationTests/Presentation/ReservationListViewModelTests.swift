@@ -135,7 +135,7 @@ struct ReservationListViewModelTests {
 
         viewModel.didRequestCancellation(id)
 
-        #expect(router.sheet == .cancellationConfirmation(id))
+        #expect(router.sheet == .cancellationConfirmation(id, from: .list))
         // Сам жест нічого не скасовує: доти, доки користувач не підтвердив, робота не почалась.
         #expect(viewModel.state == Self.factory.makeLoading())
     }
@@ -246,6 +246,23 @@ struct ReservationListViewModelTests {
         #expect(viewModel.pendingConfirmation == id)
     }
 
+    /// Підтвердження, відкрите екраном деталей, цей екран своїм не бачить
+    /// ([ADR-47](../../docs/03-Architecture.md)): обидва живуть у стеку одночасно, і без
+    /// перевірки джерела список показав би діалог, якого на ньому не викликали.
+    @Test("чуже підтвердження список не бачить і не закриває")
+    func foreignConfirmationIsInvisible() {
+        let router = ReservationsRouter()
+        let viewModel = Self.makeViewModel(GetReservationsUseCaseStub(), router: router)
+        let id = Fixtures.reservationID(7)
+        router.showConfirmation(id, from: .details)
+
+        #expect(viewModel.pendingConfirmation == nil)
+
+        viewModel.pendingConfirmation = nil
+
+        #expect(router.confirmation(from: .details) == id)
+    }
+
     /// Запис `nil` — це те, як SwiftUI повідомляє, що користувач закрив діалог, не обравши
     /// нічого: свайпом або тапом повз нього. Без цього шляху роутер лишався б із відкритим
     /// діалогом назавжди, і наступний свайп по рядку не показав би нічого.
@@ -320,6 +337,13 @@ struct ReservationListViewModelTests {
 
     /// Те саме правило в роботі скасування: після зникнення екрана ані алерт,
     /// ані перезавантажений список нікуди не пишуться.
+    ///
+    /// Дзеркального тесту на **успішну** гілку тут немає свідомо, на відміну від екрана
+    /// деталей. Мутаційна перевірка [кроку 19](../../docs/05-Development-Plan.md) показала,
+    /// що зняття `Task.isCancelled` після вдалого скасування в цьому екрані спостережуваного
+    /// наслідку не має: усе, що той `guard` захищає, або ідемпотентне (`alert = nil`), або ще
+    /// раз перевіряється всередині `load()` після її власного `await`. Написаний тест був
+    /// зелений і для мутанта, тобто не доводив нічого, — і тому прибраний.
     @Test("скасована задача скасування стан не змінює")
     func cancelledCancellationTaskDoesNotWriteState() async throws {
         let active = try Self.active()

@@ -144,7 +144,7 @@ final class ReservationListViewModel {
     /// Стан діалогу тримає роутер: підтвердження стосується конкретного бронювання й має
     /// пережити перебудову ієрархії ([ADR-30](../../../../docs/03-Architecture.md)).
     func didRequestCancellation(_ id: ReservationID) {
-        router.sheet = .cancellationConfirmation(id)
+        router.showConfirmation(id, from: .list)
     }
 
     /// Користувач підтвердив скасування саме цього бронювання.
@@ -153,7 +153,7 @@ final class ReservationListViewModel {
     /// біндинг показу до виконання дії кнопки, тому читання роутера тут залежало б від
     /// порядку, який фреймворк ніде не обіцяє.
     func didConfirmCancellation(of id: ReservationID) {
-        router.sheet = nil
+        router.dismissConfirmation(from: .list)
         pendingCancellation = id
         cancellationToken += 1
     }
@@ -167,13 +167,19 @@ final class ReservationListViewModel {
     ///
     /// Властивість тримає роутер поза View: рішення про навігацію лишається у ViewModel,
     /// а View лише проєктує біндинг ([Архітектура, розділ 5](../../../../docs/03-Architecture.md)).
+    ///
+    /// Чуже підтвердження — те, яке відкрили деталі, — цей екран не бачить
+    /// ([ADR-47](../../../../docs/03-Architecture.md)): обидва екрани живуть у стеку
+    /// одночасно, і без перевірки джерела список показав би діалог, відкритий не на ньому.
     var pendingConfirmation: ReservationID? {
-        get {
-            guard case .cancellationConfirmation(let id) = router.sheet else { return nil }
-            return id
-        }
+        get { router.confirmation(from: .list) }
         set {
-            router.sheet = newValue.map { .cancellationConfirmation($0) }
+            guard let newValue else {
+                router.dismissConfirmation(from: .list)
+                return
+            }
+
+            router.showConfirmation(newValue, from: .list)
         }
     }
 

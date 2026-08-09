@@ -14,6 +14,15 @@ import Foundation
 struct ReservationListViewStateFactory: Sendable {
     let formatting: FormattingContext
 
+    /// Пояс закладу й правило позначки — спільні з екраном деталей
+    /// ([ADR-46](../../../../docs/03-Architecture.md) в одному екземплярі, а не в двох).
+    private let timeStyle: RestaurantTimeStyle
+
+    init(formatting: FormattingContext) {
+        self.formatting = formatting
+        timeStyle = RestaurantTimeStyle(formatting: formatting)
+    }
+
     // MARK: - Стани екрана
 
     /// Стан до першої відповіді сховища.
@@ -171,18 +180,12 @@ struct ReservationListViewStateFactory: Sendable {
     /// Пояс закладу тут не «один із варіантів», а єдиний правильний: бронювання на 19:00
     /// у Львові лишається бронюванням на 19:00 у Львові, з якого міста на нього не дивись.
     ///
-    /// Стиль будується на кожен рядок, бо пояс у кожного закладу свій; це фабрика, а не
-    /// цикл рендеру, тож ціна платиться раз на побудову стану, а не раз на кадр.
+    /// Складники дописуються до спільного стилю тут, бо повнота дати — питання екрана:
+    /// у рядку списку рік і день тижня були б шумом, на деталях без них не обійтися.
     /// Ручної конкатенації немає: порядок частин, роздільник і 12-годинний формат задає
     /// локаль ([Архітектура, розділ 11](../../../../docs/03-Architecture.md)).
     private func schedule(for slot: TimeSlot, in zone: TimeZone) -> String {
-        let base = Date.FormatStyle(
-            date: .omitted,
-            time: .omitted,
-            locale: formatting.locale,
-            calendar: formatting.calendar,
-            timeZone: zone
-        )
+        let base = timeStyle.style(in: zone)
         let day = base.day().month(.wide)
         let time = base.hour().minute()
 
@@ -199,15 +202,10 @@ struct ReservationListViewStateFactory: Sendable {
     /// Позначка «за часом закладу» — лише коли показане розходиться з тим, що користувач
     /// побачив би на власному годиннику ([ADR-46](../../../../docs/03-Architecture.md)).
     ///
-    /// Порівнюються **зсуви на мить бронювання**, а не самі пояси. Дві причини, і обидві
-    /// практичні: `TimeZone.autoupdatingCurrent` не дорівнює жодному поясу, створеному за
-    /// ідентифікатором, тож пряме порівняння давало б позначку завжди; а два різні пояси
-    /// з однаковим зсувом показують однаковий стінний час, і позначка над ним була б
-    /// правдою про пояси й неправдою про те, заради чого вона існує.
+    /// Саме правило розбіжності живе в `RestaurantTimeStyle`, спільному з екраном деталей;
+    /// цьому екрану належать лише слова, якими воно вимовлене.
     private func timeZoneNote(for zone: TimeZone, at instant: Date) -> String? {
-        guard zone.secondsFromGMT(for: instant) != formatting.deviceTimeZone.secondsFromGMT(for: instant) else {
-            return nil
-        }
+        guard timeStyle.differsFromDevice(zone, at: instant) else { return nil }
 
         return localized("reservations.list.row.timeZoneNote")
     }

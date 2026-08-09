@@ -71,10 +71,43 @@ struct ReservationsRouterTests {
         let router = ReservationsRouter()
         let target = Fixtures.reservationID(5)
 
-        router.sheet = .cancellationConfirmation(target)
+        router.sheet = .cancellationConfirmation(target, from: .list)
 
-        #expect(router.sheet == .cancellationConfirmation(target))
-        #expect(router.sheet != .cancellationConfirmation(Fixtures.reservationID(6)))
+        #expect(router.sheet == .cancellationConfirmation(target, from: .list))
+        #expect(router.sheet != .cancellationConfirmation(Fixtures.reservationID(6), from: .list))
+    }
+
+    /// Джерело — друга половина мішені ([ADR-47](../../docs/03-Architecture.md)):
+    /// підтвердження запитують обидва екрани вкладки, і живуть вони в стеку одночасно.
+    /// Без цієї перевірки роутер віддавав би те саме підтвердження обом, і діалог,
+    /// відкритий на деталях, вважався б відкритим і на списку.
+    @Test("підтвердження бачить лише той екран, який його відкрив")
+    func confirmationBelongsToItsSource() {
+        let router = ReservationsRouter()
+        let target = Fixtures.reservationID(5)
+
+        router.showConfirmation(target, from: .details)
+
+        #expect(router.confirmation(from: .details) == target)
+        #expect(router.confirmation(from: .list) == nil)
+    }
+
+    /// Дзеркальна половина: закриття теж належить власнику.
+    /// Безумовне `sheet = nil` дало б екрану право закрити діалог, якого він не відкривав, —
+    /// а біндинг показу є в обох, і SwiftUI пише в нього при кожній перебудові ієрархії.
+    @Test("чужий екран не закриває підтвердження")
+    func dismissingFromAnotherSourceKeepsConfirmation() {
+        let router = ReservationsRouter()
+        let target = Fixtures.reservationID(5)
+        router.showConfirmation(target, from: .details)
+
+        router.dismissConfirmation(from: .list)
+
+        #expect(router.confirmation(from: .details) == target)
+
+        router.dismissConfirmation(from: .details)
+
+        #expect(router.sheet == nil)
     }
 
     @Test("модальний стан незалежний від стека")
@@ -82,7 +115,7 @@ struct ReservationsRouterTests {
         let router = ReservationsRouter()
         router.show(.details(Fixtures.reservationID(1)))
 
-        router.sheet = .cancellationConfirmation(Fixtures.reservationID(1))
+        router.sheet = .cancellationConfirmation(Fixtures.reservationID(1), from: .list)
 
         #expect(router.path == [.details(Fixtures.reservationID(1))])
         #expect(router.sheet != nil)
