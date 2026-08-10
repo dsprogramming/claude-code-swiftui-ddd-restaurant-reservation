@@ -76,11 +76,15 @@ final class CompositionRoot {
     /// в одному типі не мають ділити назву, навіть коли контекст їх розрізняє.
     private let reservationsFeature: ReservationsFactory
 
-    init() {
+    /// Аргументи запуску приходять параметром зі значенням за замовчуванням, а не читаються
+    /// всередині: інакше зібраний граф неможливо було б перевірити на детермінованому
+    /// годиннику, бо тестовий процес запускається не застосунком і потрібного аргументу
+    /// в собі не має.
+    init(arguments: [String] = ProcessInfo.processInfo.arguments) {
         let restaurants = JSONRestaurantRepository.bundled()
         let reservations = InMemoryReservationRepository()
         let allocation = SmallestSufficientTableAllocation()
-        let dateProvider = SystemDateProvider()
+        let dateProvider = Self.makeDateProvider(arguments: arguments)
         let idGenerator = UUIDReservationIDGenerator()
         let calendar = Calendar.autoupdatingCurrent
         // Локаль і пояс читаються тут і більше ніде: далі вони їдуть полями `FormattingContext`
@@ -127,6 +131,31 @@ final class CompositionRoot {
             badge: badge,
             router: appRouter.reservations
         )
+    }
+
+    /// Аргумент запуску, за яким застосунок бере зупинений годинник замість системного.
+    ///
+    /// Рядок дублюється в UI-тесті свідомо: той запускає застосунок **окремим процесом**
+    /// і модуля застосунку не лінкує, тому спільної константи в них бути не може.
+    /// Дублікат при цьому не мовчазний — саме цей рядок перевіряє `CompositionRootTests`.
+    static let uiTestingArgument = "-uiTesting"
+
+    /// Джерело часу застосунку.
+    ///
+    /// Аргументи запуску приходять параметром, а не читаються тут із `ProcessInfo`:
+    /// інакше обидві гілки правила лишились би без тесту, бо тестовий процес запускається
+    /// не застосунком, і підставити йому потрібний аргумент нічим
+    /// ([ADR-49](../../docs/03-Architecture.md#adr-49--детермінований-годинник-під--uitesting-живе-в-основному-таргеті-під-if-debug-а-фіксованим-набором-даних-є-наявний-сід)).
+    ///
+    /// У Release-конфігурації гілки не існує взагалі, тому UI-схема лишається прив'язаною
+    /// до Debug — не «працює й так», а не працює свідомо.
+    static func makeDateProvider(arguments: [String]) -> any DateProvider {
+        #if DEBUG
+        if arguments.contains(uiTestingArgument) {
+            return UITestDateProvider()
+        }
+        #endif
+        return SystemDateProvider()
     }
 
     /// Сім use case-ів одним значенням.

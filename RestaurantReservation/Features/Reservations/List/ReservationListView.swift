@@ -113,6 +113,7 @@ struct ReservationListView: View {
                     Text(verbatim: section.title)
                         .font(typography.caption)
                         .foregroundStyle(palette.secondaryText)
+                        .accessibilityIdentifier(AccessibilityID.section(section.kind))
                 }
             }
         }
@@ -131,6 +132,21 @@ struct ReservationListView: View {
     private var alert: ReservationListViewState.Alert? {
         guard case .loaded(let loaded) = viewModel.state else { return nil }
         return loaded.alert
+    }
+}
+
+/// Ідентифікатори елементів, які адресує наскрізний UI-тест
+/// ([ADR-50](../../../../docs/03-Architecture.md)).
+///
+/// Ідентифікатор секції виводиться з її **виду**, а не з заголовка: заголовок
+/// локалізований і вичитується, а вид — доменний поділ на активні й історію, тобто
+/// рівно те, що сценарій і перевіряє, коли шукає скасоване бронювання в історії.
+private enum AccessibilityID {
+    static func section(_ kind: ReservationListViewState.RowGroupKind) -> String {
+        switch kind {
+        case .active: "reservations.list.section.active"
+        case .history: "reservations.list.section.history"
+        }
     }
 }
 
@@ -185,8 +201,11 @@ private struct ReservationRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Проміжок `medium`, а не `small`, як у решті рядка: обидва тексти закінчуються
+    /// й починаються цифрою («Столик T1» і «2 гості»), і при `accessibility3` вузький
+    /// проміжок зливає їх у «T1 2» — прохід по знімках на кроці 20 показав саме це.
     private var details: some View {
-        HStack(spacing: spacing.small) {
+        HStack(spacing: spacing.medium) {
             Text(verbatim: row.tableLabel)
             Text(verbatim: row.guests)
         }

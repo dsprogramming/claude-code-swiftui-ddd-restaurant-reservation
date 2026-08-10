@@ -40,7 +40,7 @@ struct RestaurantListViewStateFactoryTests {
             return
         }
         #expect(empty.title == "Жодного закладу немає")
-        #expect(empty.message == "Потягніть список донизу, щоб оновити каталог.")
+        #expect(empty.message == "Каталог порожній. Спробуйте пізніше.")
     }
 
     /// Обидва рядки мусять прийти з каталогу, а не з коду: `String(localized:)` повертає

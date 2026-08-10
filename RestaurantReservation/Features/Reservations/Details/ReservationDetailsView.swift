@@ -48,6 +48,8 @@ struct ReservationDetailsView: View {
                     Button(confirmation.confirmTitle, role: .destructive) {
                         self.viewModel.didConfirmCancellation()
                     }
+                    .accessibilityIdentifier(AccessibilityID.confirmCancellation)
+
                     Button(confirmation.cancelTitle, role: .cancel) {}
                 }
             } message: {
@@ -120,6 +122,7 @@ struct ReservationDetailsView: View {
             switch cancelAction {
             case .enabled(let title):
                 Button(title, role: .destructive) { viewModel.didRequestCancellation() }
+                    .accessibilityIdentifier(AccessibilityID.cancel)
 
             case .inProgress(let title):
                 // Кнопка замінюється індикатором, а не лишається натискною: друга команда
@@ -151,6 +154,17 @@ struct ReservationDetailsView: View {
         guard case .loaded(_, let loaded) = viewModel.state else { return nil }
         return loaded
     }
+}
+
+/// Ідентифікатори елементів, які адресує наскрізний UI-тест
+/// ([ADR-50](../../../../docs/03-Architecture.md)).
+///
+/// Ідентифікатор має лише **активна** дія скасування: індикатор на час роботи й
+/// відсутність дії для неактивного бронювання — це різні стани панелі, і сценарій
+/// перевіряє саме те, що після скасування адресувати більше нічого.
+private enum AccessibilityID {
+    static let cancel = "reservations.details.cancel"
+    static let confirmCancellation = "reservations.details.confirmCancellation"
 }
 
 /// Підписане поле: «Адреса» ліворуч, значення праворуч.

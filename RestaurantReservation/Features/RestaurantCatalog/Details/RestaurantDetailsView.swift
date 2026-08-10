@@ -99,7 +99,12 @@ struct RestaurantDetailsView: View {
             Section {
                 AvailabilityView(availability: loaded.availability)
                 message(loaded.message(for: .request))
+                // Ідентифікатор стоїть тут, а не в трьох гілках `action(_:)`: він називає
+                // місце дії, і воно те саме, хоч кнопка активна, хоч вимкнена, хоч показує
+                // індикатор. UI-тест саме на цьому й тримається — він чекає, поки кнопка
+                // **стане** натискною ([ADR-50](../../../../docs/03-Architecture.md)).
                 action(loaded.action)
+                    .accessibilityIdentifier(AccessibilityID.book)
             }
         }
         // Обидва `DatePicker` показують і читають стінний час **закладу**: користувач обирає
@@ -145,6 +150,16 @@ struct RestaurantDetailsView: View {
             .disabled(true)
         }
     }
+}
+
+/// Ідентифікатор єдиного елемента цього екрана, який адресує наскрізний UI-тест
+/// ([ADR-50](../../../../docs/03-Architecture.md)).
+///
+/// Поля форми лишаються без ідентифікаторів свідомо: сценарій приймає їхні значення
+/// за замовчуванням, а ідентифікатор на елементі, якого ніхто не адресує, — це
+/// контракт без другої сторони.
+private enum AccessibilityID {
+    static let book = "catalog.details.book"
 }
 
 /// Назва й адреса закладу.

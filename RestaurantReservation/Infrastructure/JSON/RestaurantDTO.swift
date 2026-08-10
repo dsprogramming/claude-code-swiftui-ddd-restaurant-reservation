@@ -116,10 +116,17 @@ extension DayHoursDTO {
     /// `"10"` і `"abc"` не мають форми часу — це бачить парсер, і помилка його.
     /// `"25:00"` за формою бездоганне; що такої години не існує, знає лише `TimeOfDay`,
     /// тому `TimeOfDayError` підіймається як є.
+    ///
+    /// Обидві частини перевіряються на цифри окремо від `Int`, бо `Int` приймає знак:
+    /// без цієї перевірки `"+11:00"` мовчки читалося б як 11:00, а `"-1:00"` давало б
+    /// помилку діапазону від `TimeOfDay` замість помилки форми від парсера — тобто
+    /// межа [ADR-16](../../../docs/03-Architecture.md#adr-16--помилки-формату-відокремлені-від-доменних-мапінг-доменні-не-перепаковує)
+    /// проходила б не там, де її оголошено.
     private static func timeOfDay(from raw: String) throws -> TimeOfDay {
         let parts = raw.split(separator: ":", omittingEmptySubsequences: false)
         guard
             parts.count == 2,
+            parts.allSatisfy(isDecimalDigits),
             let hour = Int(parts[0]),
             let minute = Int(parts[1])
         else {
@@ -127,6 +134,15 @@ extension DayHoursDTO {
         }
 
         return try TimeOfDay(hour: hour, minute: minute)
+    }
+
+    /// Порожній рядок цифрами не є: `allSatisfy` на порожній колекції істинний.
+    ///
+    /// Спостережуваного наслідку ця половина не має — `":30"` однаково відсіє `Int("")`, —
+    /// і саме тому вона тут: без неї правило «частина складається з цифр» трималося б
+    /// побічним ефектом сусідньої перевірки, а не власним твердженням.
+    private static func isDecimalDigits(_ part: Substring) -> Bool {
+        !part.isEmpty && part.allSatisfy { $0.isASCII && $0.isNumber }
     }
 }
 

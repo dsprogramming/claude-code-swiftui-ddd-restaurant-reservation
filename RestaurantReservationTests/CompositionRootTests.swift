@@ -14,12 +14,11 @@ import Testing
 /// Помилка складання не ловиться жодним із наявних наборів за побудовою: усі вони
 /// починаються з того, що самі складають потрібний їм шматок графа.
 ///
-/// **Чого цей набір не доводить.**
-/// Що всі use cases поділяють **один** екземпляр сховища бронювань, а не кожен свій.
-/// Довести це можна лише записом через `bookTable` і читанням через `getReservations`,
-/// а запис вимагає слота, не минулого й у межах розкладу закладу, — тобто керованого
-/// годинника, якого в застосунку немає до [кроку 20](../docs/05-Development-Plan.md)
-/// з його launch-аргументом `-uiTesting`. Наскрізний сценарій живе там.
+/// Крок 20 додав сюди те, чого набір доти не доводив: що всі use cases поділяють **один**
+/// екземпляр сховища бронювань. Довести це можна лише записом через `bookTable` і читанням
+/// через `getReservations`, а запис вимагає слота, не минулого й у межах розкладу закладу, —
+/// тобто керованого годинника, який дає launch-аргумент `-uiTesting`
+/// ([ADR-49](../docs/03-Architecture.md)).
 @MainActor
 @Suite("CompositionRoot")
 struct CompositionRootTests {
@@ -81,5 +80,57 @@ struct CompositionRootTests {
                 slot: slot
             )
         }
+    }
+
+    /// Аргумент запуску вмикає зупинений годинник.
+    ///
+    /// Перевіряється не лише тип, а й **рядок**: UI-тест запускає застосунок окремим
+    /// процесом і константи з ним не поділяє, тому єдине, що тримає два дублікати разом, —
+    /// саме цей тест ([ADR-49](../docs/03-Architecture.md)).
+    @Test("аргумент -uiTesting дає зупинений годинник")
+    func uiTestingArgumentSelectsFixedClock() {
+        let provider = CompositionRoot.makeDateProvider(arguments: ["-uiTesting"])
+
+        #expect(provider.now == UITestDateProvider.moment)
+    }
+
+    /// Дзеркальна половина: без аргументу застосунок бере системний час. Без неї тест вище
+    /// лишався б зеленим і для реалізації, що зупиняє годинник **завжди**, — тобто для
+    /// застосунку, який показує користувачу червень 2026 року.
+    @Test("без аргументу застосунок бере системний час")
+    func absentArgumentKeepsSystemClock() {
+        let provider = CompositionRoot.makeDateProvider(arguments: [])
+
+        #expect(provider is SystemDateProvider)
+    }
+
+    /// Одне сховище бронювань на весь граф.
+    ///
+    /// Прогалина, яку [крок 15](../docs/05-Development-Plan.md) назвав прямо й лишив цьому
+    /// кроку: `bookTable` і `getReservations` отримують сховище кожен своїм параметром,
+    /// і граф, у якому їм дісталися **два** порожні `InMemoryReservationRepository`,
+    /// компілюється, збирається й лишає всі інші тести зеленими — бронювання просто
+    /// зникає після створення.
+    ///
+    /// Слот той самий, що бере наскрізний UI-сценарій, і з тієї ж причини: запис вимагає
+    /// часу, не минулого й у межах розкладу закладу.
+    @Test("бронювання, створене use case-ом, видно наскрізь через інший use case")
+    func bookedReservationIsVisibleThroughAnotherUseCase() async throws {
+        let root = CompositionRoot(arguments: [CompositionRoot.uiTestingArgument])
+        let first = try #require(try await root.getRestaurants.execute().first)
+
+        let created = try await root.bookTable.execute(
+            BookTableCommand(
+                restaurantID: first.id,
+                partySize: try PartySize(2),
+                slot: TimeSlot(
+                    start: UITestDateProvider.moment,
+                    duration: try ReservationDuration(minutes: 90)
+                )
+            )
+        )
+        let reservations = try await root.getReservations.execute()
+
+        #expect(reservations.map(\.id) == [created.id])
     }
 }

@@ -33,16 +33,24 @@ struct RestaurantDetailsViewStateFactoryTests {
         #expect(message.isEmpty == false)
     }
 
-    /// Найбільша компанія — не просто підставлене число: у ключі є множина, і «10 гостей»
-    /// проти «2 гостя» — різні форми того самого речення.
-    @Test("відмова за розміром компанії називає межу закладу")
-    func partyTooLargeNamesTheLimit() {
-        guard case .rejected(_, let message) = Self.factory.makeRejection(.partyTooLarge(max: 10)) else {
+    /// Найбільша компанія — не просто підставлене число: у ключі є множина.
+    ///
+    /// Форма тут **не та сама**, що в лічильнику гостей: «2 гості» — називний, а тут
+    /// дієслово «приймає» керує знахідним, який для істот дорівнює родовому, тобто
+    /// «приймає 2 гостей». Аргументи покривають усі три форми, і саме двійка робить
+    /// різницю видимою: доти, доки тест брав лише `max: 10`, форма `few` не рендерилась
+    /// у наборі жодного разу й могла бути будь-якою.
+    @Test(
+        "відмова за розміром компанії називає межу закладу в правильній формі",
+        arguments: [(1, "1 гостя"), (2, "2 гостей"), (10, "10 гостей")]
+    )
+    func partyTooLargeNamesTheLimit(_ max: Int, _ expected: String) {
+        guard case .rejected(_, let message) = Self.factory.makeRejection(.partyTooLarge(max: max)) else {
             Issue.record("очікувалась відмова")
             return
         }
 
-        #expect(message.contains("10"))
+        #expect(message.contains(expected))
     }
 
     @Test("повідомлення показується лише під своїм полем")
@@ -126,7 +134,7 @@ struct RestaurantDetailsViewStateFactoryTests {
     /// і «2 гостей» — це не та сама помилка, що «1 гостей», лише менш помітна.
     @Test(
         "кількість гостей узгоджена з числівником",
-        arguments: [(1, "1 гість"), (2, "2 гостя"), (5, "5 гостей"), (21, "21 гість")]
+        arguments: [(1, "1 гість"), (2, "2 гості"), (5, "5 гостей"), (21, "21 гість")]
     )
     func guestsUsePluralRules(guests: Int, expected: String) throws {
         #expect(try Self.content(guests: guests).form.guestsValue == expected)
