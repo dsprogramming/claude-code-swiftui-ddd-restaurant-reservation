@@ -11,7 +11,7 @@
 Стартовий промпт:
 
 ```text
-Проєкт: /Users/developer/Documents/Projects/SwiftUI/RestaurantReservation
+Проєкт: RestaurantReservation
 Прочитай docs/README.md і docs/05-Development-Plan.md.
 Знайди перший невідмічений крок і виконай тільки його.
 Після завершення онови чекбокси в плані.

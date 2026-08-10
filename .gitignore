@@ -21,8 +21,8 @@ xcuserdata/
 *.perspectivev3
 !default.perspectivev3
 
-# Явно, за запитом: стан UI Xcode для цього користувача
-/RestaurantReservation.xcodeproj/project.xcworkspace/xcuserdata/developer.xcuserdatad/UserInterfaceState.xcuserstate
+# Явно: стан UI Xcode будь-якого користувача, а не лише того, хто додав це правило
+*/xcuserdata/*/UserInterfaceState.xcuserstate
 
 # Xcode — збірка
 build/
