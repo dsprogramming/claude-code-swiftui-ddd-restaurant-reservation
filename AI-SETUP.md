@@ -174,7 +174,7 @@ After `BLOCK_LIMIT = 2` failed attempts it stops blocking and hands the problem 
 |---|---|
 | **deny** | `git commit`, `git push`, `git reset --hard`, `git clean`, `git rebase`, `sudo`, `curl`, `wget`, `nc`, `ssh`, `scp`, `rsync`, `WebFetch`, `WebSearch`, reading `.env`, `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.netrc` and signing files (`*.p8`, `*.p12`, `*.pem`, `*.key`, `*.mobileprovision`) |
 | **ask** | `rm`, `xcodebuild`, `git checkout`, `git restore`, `git stash` |
-| **allow** | `Scripts/test.sh`, `Scripts/check-layers.sh`, `swiftlint`, `xcrun simctl`, read-only git commands |
+| **allow** | `Scripts/test.sh`, `Scripts/check-layers.sh`, `Scripts/test-hooks.sh`, `swiftlint`, `xcrun simctl`, read-only git commands |
 
 Two entries are policy rather than convenience.
 
@@ -189,12 +189,13 @@ Shared team policy belongs in the repository; personal allowances saved with "Ye
 
 ## Enforcement outside the agent
 
-The two project scripts are wired in **twice** — as Xcode build phases and as hooks — so `xcodebuild build` enforces them regardless of who or what wrote the code.
+Two of the project scripts are wired in **twice** — as Xcode build phases and as hooks — so `xcodebuild build` enforces them regardless of who or what wrote the code.
 
 | Tool | Guarantees |
 |---|---|
 | [`Scripts/test.sh`](Scripts/test.sh) | Pinned simulator, no parallel clones, full log on disk |
 | [`Scripts/check-layers.sh`](Scripts/check-layers.sh) | Layer boundaries, plus `--self-test` |
+| [`Scripts/test-hooks.sh`](Scripts/test-hooks.sh) | Proves that every hook and `settings.json` reference blocks what it should and fails closed when SwiftLint is missing |
 | [`.swiftlint.yml`](.swiftlint.yml) | One rule set for the whole project |
 
 The layer guard ships with `--self-test` on a specific piece of reasoning: a guard that cannot catch a deliberate violation is decoration, and its "passed" means nothing.

@@ -211,7 +211,7 @@
 |---|---|
 | 🚫 **deny** | `git commit`, `git push`, `git reset --hard`, `git clean`, `git rebase`, `sudo`, `curl`, `wget`, `nc`, `ssh`, `scp`, `rsync`, `WebFetch`, `WebSearch`, читання `.env`, `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.netrc`, `*.p8`, `*.p12`, `*.pem`, `*.key`, `*.mobileprovision` |
 | ❓ **ask** | `rm`, `xcodebuild`, `git checkout`, `git restore`, `git stash` |
-| ✅ **allow** | `Scripts/test.sh`, `Scripts/check-layers.sh`, `swiftlint`, `xcrun simctl`, read-only команди git |
+| ✅ **allow** | `Scripts/test.sh`, `Scripts/check-layers.sh`, `Scripts/test-hooks.sh`, `swiftlint`, `xcrun simctl`, read-only команди git |
 
 Два записи тут — політика, а не зручність.
 
@@ -229,6 +229,7 @@
 |---|---|
 | [`Scripts/test.sh`](Scripts/test.sh) | Фіксований симулятор, без паралельних клонів, повний лог на диску |
 | [`Scripts/check-layers.sh`](Scripts/check-layers.sh) | Межі шарів + `--self-test`, який перевіряє самого вартового |
+| [`Scripts/test-hooks.sh`](Scripts/test-hooks.sh) | Хуки агента й `settings.json` проти навмисно відомих результатів |
 | [`.swiftlint.yml`](.swiftlint.yml) | Один набір правил на весь проєкт |
 
 Вартовий і лінтер підключені **і** як build phase, **і** як хук — тож `xcodebuild build` проганяє їх сам, незалежно від того, хто й чим писав код.
@@ -466,6 +467,15 @@ Scripts/check-layers.sh
 Scripts/check-layers.sh --self-test
 ```
 
+**6. Тести хуків агента:**
+
+```bash
+Scripts/test-hooks.sh
+```
+
+Вони передають кожному хуку JSON, який надіслав би Claude Code, і в тимчасовому дереві доводять, що заборонене блокується, дозволене проходить, а `settings.json` посилається лише на наявні виконувані файли.
+Навмисно зламаний хук валить цей прогін, а не тихо лишається «зеленим» у сесії, де ніхто не дивиться.
+
 ---
 
 ## 🗂 Структура репозиторію
@@ -591,6 +601,7 @@ docs/
 | [8. UI-тести](docs/04-Testing.md#8-ui-тести) | Smoke і наскрізний флоу |
 | [9. Чого не тестуємо](docs/04-Testing.md#9-чого-не-тестуємо) | Свідомі межі |
 | [10. Ціль покриття](docs/04-Testing.md#10-ціль-покриття) | ⭐ Мутаційний стандарт замість відсотка |
+| [11. Тести агентської інфраструктури](docs/04-Testing.md#11-тести-агентської-інфраструктури) | Хуки, `settings.json` і навмисні поломки |
 
 ### 📄 [`05-Development-Plan.md`](docs/05-Development-Plan.md) — план розробки
 

@@ -44,6 +44,7 @@
     "allow": [
       "Bash(Scripts/test.sh *)",
       "Bash(Scripts/check-layers.sh *)",
+      "Bash(Scripts/test-hooks.sh *)",
       "Bash(swiftlint lint *)",
       "Bash(swiftlint version)",
       "Bash(python3 -I .claude/hooks/guard-bash.py --self-test)",
