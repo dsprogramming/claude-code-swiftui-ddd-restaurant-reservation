@@ -13,10 +13,23 @@
       "Bash(sudo *)",
       "Bash(curl *)",
       "Bash(wget *)",
+      "Bash(nc *)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(rsync *)",
+      "WebFetch",
+      "WebSearch",
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(~/.ssh/**)",
       "Read(~/.aws/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.netrc)",
+      "Read(./**/*.p8)",
+      "Read(./**/*.p12)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)",
+      "Read(./**/*.mobileprovision)",
       "Read(~/Library/MobileDevice/**)"
     ],
 
@@ -33,6 +46,7 @@
       "Bash(Scripts/check-layers.sh *)",
       "Bash(swiftlint lint *)",
       "Bash(swiftlint version)",
+      "Bash(python3 -I .claude/hooks/guard-bash.py --self-test)",
       "Bash(xcrun simctl list *)",
       "Bash(xcrun simctl boot *)",
       "Bash(xcrun simctl shutdown *)",
@@ -49,6 +63,19 @@
   },
 
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-bash.py",
+            "statusMessage": "Перевірка команди Bash вартовим проєкту",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Write|Edit",

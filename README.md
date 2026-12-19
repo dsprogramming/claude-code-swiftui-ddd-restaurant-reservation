@@ -11,7 +11,7 @@
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-agent%20config%20in%20git-D97757)](#-ai-інфраструктура-розробки)
 [![Tests](https://img.shields.io/badge/Swift%20Testing-332%20тести-green)](#-тестування)
 [![Concurrency](https://img.shields.io/badge/strict%20concurrency-complete-success)](docs/03-Architecture.md#8-concurrency)
-[![ADR](https://img.shields.io/badge/ADR-50-7B5EA7)](docs/03-Architecture.md#12-architecture-decision-records)
+[![ADR](https://img.shields.io/badge/ADR-51-7B5EA7)](docs/03-Architecture.md#12-architecture-decision-records)
 [![Dependencies](https://img.shields.io/badge/залежності-0-brightgreen)](#-застосунок-і-стек)
 [![License](https://img.shields.io/badge/license-MIT-black)](LICENSE)
 
@@ -28,7 +28,7 @@
   - [🧩 Skills — decision-log і screen](#-skills--decision-log-і-screen)
   - [⌨️ Command — /next-step](#-command--next-step)
   - [🕵️ Agent — dod-check](#-agent--dod-check)
-  - [🪝 Hooks — два, і кожен на своїй події](#-hooks--два-і-кожен-на-своїй-події)
+  - [🪝 Hooks — три, і кожен на своїй події](#-hooks--три-і-кожен-на-своїй-події)
   - [⚙️ Settings — політика, а не список зручностей](#-settings--політика-а-не-список-зручностей)
   - [🔧 Виконавці правил поза агентом](#-виконавці-правил-поза-агентом)
   - [💻 Приклади запуску](#-приклади-запуску)
@@ -120,7 +120,7 @@
 Оформлює рішення як ADR (шаблон — [`adr-template.md`](.claude/skills/decision-log/adr-template.md)) або, якщо це свідоме спрощення, як рядок [реєстру технічного боргу](docs/05-Development-Plan.md#реєстр-технічного-боргу) (шаблон — [`tech-debt-row.md`](.claude/skills/decision-log/tech-debt-row.md)).
 
 Борг записується **в момент прийняття**, а не тоді, коли почав заважати.
-Саме цей скіл виробив [50 ADR](docs/03-Architecture.md#12-architecture-decision-records) у документації.
+Саме цей скіл виробив [51 ADR](docs/03-Architecture.md#12-architecture-decision-records) у документації.
 Його перший рядок пояснює, чому порядок саме такий: ADR, написаний після коду, описує те, що вже сталося, і тому не є рішенням — це протокол.
 
 **[`screen`](.claude/skills/screen/SKILL.md)** — рецепт екрана в цьому проєкті: чотири типи (`View`, `ViewModel`, `ViewState`, `ViewStateFactory`), Router, залежності фічі, локалізація, доступність і супутні тести.
@@ -182,14 +182,18 @@
 - **Писати, чого не перевіряв.** Звіт «усе pass» без переліку фактично проведених перевірок — це рівно те, як виглядає перевіряльник, що нічого не робив.
 - **Не запускати `xcodebuild`, поки працює субагент.** Дві збірки одночасно валять симулятор, і падіння читається як помилка коду. Субагент має власний контекст, але не власну машину.
 
-### 🪝 Hooks — два, і кожен на своїй події
+### 🪝 Hooks — три, і кожен на своїй події
 
 | Хук | Подія | Що робить |
 |---|---|---|
+| [`guard-bash.py`](.claude/hooks/guard-bash.py) | `PreToolUse` на `Bash` | Відмовляє комітам, пушам, переписуванню історії, мережевим клієнтам, читанню секретів і записам у GitHub у будь-якому ланцюжку, обгортці чи підстановці |
 | [`swiftlint-changed-file.sh`](.claude/hooks/swiftlint-changed-file.sh) | `PostToolUse` на `Write`/`Edit` | SwiftLint `--strict` по щойно записаному файлу |
 | [`check-layers-on-stop.sh`](.claude/hooks/check-layers-on-stop.sh) | `Stop` | Вартовий меж шарів по проєкту цілком |
 
 Вибір події — це і є дизайн, а не деталь.
+
+**Вартовий Bash на `PreToolUse`**, бо відмовлена команда не повинна виконатись узагалі: правила дозволів зіставляють лише початок команди, тож `git status && git commit` їх оминає.
+Хук читає весь командний рядок і відмовляє забороненій команді, де б вона не стояла — у ланцюжку, обгортці чи `$(...)`.
 
 **SwiftLint на `PostToolUse`**, бо правку вже застосовано й лінтеру є що читати з диска.
 Це скорочує час до виявлення з «наступна збірка» до «наступний запис».
@@ -205,7 +209,7 @@
 
 | | |
 |---|---|
-| 🚫 **deny** | `git commit`, `git push`, `git reset --hard`, `git clean`, `git rebase`, `sudo`, `curl`, `wget`, читання `.env`, `~/.ssh`, `~/.aws` |
+| 🚫 **deny** | `git commit`, `git push`, `git reset --hard`, `git clean`, `git rebase`, `sudo`, `curl`, `wget`, `nc`, `ssh`, `scp`, `rsync`, `WebFetch`, `WebSearch`, читання `.env`, `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.netrc`, `*.p8`, `*.p12`, `*.pem`, `*.key`, `*.mobileprovision` |
 | ❓ **ask** | `rm`, `xcodebuild`, `git checkout`, `git restore`, `git stash` |
 | ✅ **allow** | `Scripts/test.sh`, `Scripts/check-layers.sh`, `swiftlint`, `xcrun simctl`, read-only команди git |
 
@@ -382,7 +386,7 @@ claude -p "Прожени Scripts/check-layers.sh і поясни кожне п�
 Presentation — MVVM з `@Observable`, immutable `ViewState`, `ViewStateFactory` і трирівневий Router під TabBar із двох вкладок; `Combine` не використовується.
 DI — constructor injection на всіх рівнях з єдиним Composition Root, без сторонніх фреймворків.
 
-Повна картина — [03-Architecture.md](docs/03-Architecture.md), включно з [50 ADR](docs/03-Architecture.md#12-architecture-decision-records), де кожне рішення записане з контекстом, альтернативами й наслідками.
+Повна картина — [03-Architecture.md](docs/03-Architecture.md), включно з [51 ADR](docs/03-Architecture.md#12-architecture-decision-records), де кожне рішення записане з контекстом, альтернативами й наслідками.
 
 ---
 
@@ -473,7 +477,7 @@ Scripts/check-layers.sh --self-test
 │   ├── skills/decision-log/            #   Скіл: ADR або рядок реєстру боргу, до коду
 │   ├── skills/screen/                  #   Скіл: рецепт екрана
 │   ├── commands/next-step.md           #   Команда /next-step — головний робочий цикл
-│   ├── hooks/                          #   PostToolUse: SwiftLint · Stop: вартовий меж
+│   ├── hooks/                          #   PreToolUse: guard Bash · PostToolUse: SwiftLint · Stop: вартовий меж
 │   └── settings.json                   #   Політика дозволів і підключення хуків
 ├── RestaurantReservation/              # Код застосунку
 │   ├── Domain/                         # Ядро: тільки Foundation, синхронне, без побічних ефектів
@@ -520,7 +524,7 @@ docs/
 ├── README.md ─────────── індекс, планка якості, ключові рішення в одному абзаці
 ├── 01-Specification.md ─ що будуємо і за якими правилами
 ├── 02-Domain-Model.md ── агрегати, value objects, інваріанти
-├── 03-Architecture.md ── шари, MVVM, DI, concurrency, 50 ADR
+├── 03-Architecture.md ── шари, MVVM, DI, concurrency, 51 ADR
 ├── 04-Testing.md ─────── піраміда й готові таблиці тест-кейсів
 └── 05-Development-Plan.md ─ 23 кроки, Definition of Done, реєстр боргу
 ```
@@ -571,7 +575,7 @@ docs/
 | [9. DesignSystem](docs/03-Architecture.md#9-designsystem) | Токени, компоненти, модифікатори |
 | [10. Що тренує кожен екран](docs/03-Architecture.md#10-що-swiftui-специфічного-тренує-кожен-екран) | Навчальна карта |
 | [**11. Стандарти інженерної якості**](docs/03-Architecture.md#11-стандарти-інженерної-якості) | ⭐ Лінтер, логування, локалізація, доступність, рев'ю |
-| [**12. Architecture Decision Records**](docs/03-Architecture.md#12-architecture-decision-records) | ⭐ 50 ADR із контекстом і наслідками |
+| [**12. Architecture Decision Records**](docs/03-Architecture.md#12-architecture-decision-records) | ⭐ 51 ADR із контекстом і наслідками |
 
 ### 📄 [`04-Testing.md`](docs/04-Testing.md) — тестування
 
@@ -653,10 +657,10 @@ docs/
 
 | | |
 |---|---|
-| ✅ Агентна конфігурація: правила, 2 скіли, команда, субагент, 2 хуки, політика дозволів | Готово |
+| ✅ Агентна конфігурація: правила, 2 скіли, команда, субагент, 3 хуки, політика дозволів | Готово |
 | ✅ Домен, Application, Infrastructure, усі 4 екрани | Готово |
 | ✅ 332 тести в 45 сюїтах, збірка без жодного warning у strict concurrency | Готово |
-| ✅ 50 ADR, реєстр технічного боргу з 17 рядків | Готово |
+| ✅ 51 ADR, реєстр технічного боргу з 17 рядків | Готово |
 | ⬜ [Крок 21 — міграція на SPM](docs/05-Development-Plan.md#крок-21--міграція-на-spm) | Межі шарів стане тримати компілятор, а не скрипт |
 | ⬜ [Крок 22 — CI](docs/05-Development-Plan.md#крок-22--ci) | Збірка, тести, лінтер і вартовий на кожен push; публікація `.xcresult` |
 

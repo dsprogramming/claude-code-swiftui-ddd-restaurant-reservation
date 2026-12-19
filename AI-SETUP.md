@@ -72,7 +72,7 @@ Two of them exist here.
 Fires *before* code is written, when work reaches a fork the documentation does not cover.
 It writes the decision up as an ADR, or — if the choice is a deliberate shortcut — as a row in the technical-debt register with the columns "what was simplified", "what will break", "when it becomes a problem", and "how it gets repaid".
 
-This skill produced the project's 50 ADRs.
+This skill produced the project's 51 ADRs.
 Its opening line states why it has to run first: an ADR written after the code describes what already happened, and is therefore not a decision but a transcript.
 
 ### `screen`
@@ -146,10 +146,14 @@ Four further constraints are worth stealing:
 
 | Hook | Event | Action |
 |---|---|---|
+| [`guard-bash.py`](.claude/hooks/guard-bash.py) | `PreToolUse` on `Bash` | Refuses commits, pushes, history rewrites, network clients, secret reads and GitHub writes anywhere in a command chain, wrapper or substitution |
 | [`swiftlint-changed-file.sh`](.claude/hooks/swiftlint-changed-file.sh) | `PostToolUse` on `Write`/`Edit` | SwiftLint `--strict` on the file just written |
 | [`check-layers-on-stop.sh`](.claude/hooks/check-layers-on-stop.sh) | `Stop` | Layer-boundary guard across the whole project |
 
 The choice of event is the design here, not a detail.
+
+**The Bash guard on `PreToolUse`**, because a refused command must never run: the permission rules match only the start of a command, so `git status && git commit` would pass them.
+The hook reads the whole command line and answers with a deny decision.
 
 SwiftLint runs on `PostToolUse` because the edit is already on disk, so there is something to lint.
 This shortens the time to detection from "next build" to "next write".
@@ -168,7 +172,7 @@ After `BLOCK_LIMIT = 2` failed attempts it stops blocking and hands the problem 
 
 | Policy | Commands |
 |---|---|
-| **deny** | `git commit`, `git push`, `git reset --hard`, `git clean`, `git rebase`, `sudo`, `curl`, `wget`, reading `.env`, `~/.ssh`, `~/.aws` |
+| **deny** | `git commit`, `git push`, `git reset --hard`, `git clean`, `git rebase`, `sudo`, `curl`, `wget`, `nc`, `ssh`, `scp`, `rsync`, `WebFetch`, `WebSearch`, reading `.env`, `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.netrc` and signing files (`*.p8`, `*.p12`, `*.pem`, `*.key`, `*.mobileprovision`) |
 | **ask** | `rm`, `xcodebuild`, `git checkout`, `git restore`, `git stash` |
 | **allow** | `Scripts/test.sh`, `Scripts/check-layers.sh`, `swiftlint`, `xcrun simctl`, read-only git commands |
 
