@@ -27,7 +27,7 @@ Prose in a specification documents intent; the mechanism that checks it is what 
 
 | Mechanism | Location | Trigger | Context |
 |---|---|---|---|
-| **Rules** | `CLAUDE.md` | Loaded every session | Main conversation |
+| **Rules** | `AGENTS.md`, imported by `CLAUDE.md` | Loaded every session | Main conversation |
 | **Skills** | `.claude/skills/` | Model-initiated, matched on `description` | Main conversation |
 | **Slash command** | `.claude/commands/` | Human-initiated only | Main conversation |
 | **Subagent** | `.claude/agents/` | Delegated by the model | **Isolated, clean** |
@@ -42,10 +42,13 @@ Rules, skills, commands and subagents are all *instructions to a model*, which c
 
 ## 1. Rules
 
-**File:** [`CLAUDE.md`](CLAUDE.md)
+**Files:** [`AGENTS.md`](AGENTS.md) (canonical) · [`CLAUDE.md`](CLAUDE.md) (import only)
 
-The project's standing instruction file, loaded into context at the start of every session.
+The project's standing instructions live in `AGENTS.md`, loaded into context at the start of every session.
 It defines the quality bar, the mandatory session-start sequence, domain conventions, the commit format, and an explicit list of things not to do.
+
+`CLAUDE.md` exists only because Claude Code loads that filename by default: it imports `AGENTS.md` and adds a section about the skills, command, subagent, hooks and settings that exist only under `.claude/`.
+The split exists because Codex and other agents read `AGENTS.md` directly; one canonical rulebook serves every tool, and no rule has to be kept in two copies that would drift apart.
 
 The quality bar is stated as a requirement rather than an aspiration: *code at the level of a Senior iOS Engineer on a large production product with a large team*.
 It comes with an explicit corollary — the small feature scope is deliberate, the quality level is not, and "it is only a learning project" is grounds to cut features, never to simplify an implementation.
@@ -99,7 +102,7 @@ Its last section is the interesting one — *"What the architecture does not spe
 10. Stop.
 
 It is a command rather than a skill on purpose.
-`CLAUDE.md` forbids advancing to the next step automatically, so a skill that auto-triggered would break the very rule it exists to serve.
+`AGENTS.md` forbids advancing to the next step automatically, so a skill that auto-triggered would break the very rule it exists to serve.
 
 The two-round limit is also deliberate, and the reasoning is stated in the file: the loop does not converge without a ceiling, because each round finds progressively smaller things while costing as much as the first, and the step stops ending.
 Anything still open after two rounds becomes an entry in the plan or in the technical-debt register, not a third round.
