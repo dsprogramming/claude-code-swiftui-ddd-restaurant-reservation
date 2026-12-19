@@ -98,11 +98,38 @@ for name in ("guard-bash.py", "swiftlint-changed-file.sh", "check-layers-on-stop
 if commands == 0:
     problems.append("settings.json не має жодної команди хука")
 
+sandbox = settings.get("sandbox", {})
+network = sandbox.get("network", {})
+allow_write = sandbox.get("filesystem", {}).get("allowWrite", [])
+deny = settings.get("permissions", {}).get("deny", [])
+required = {
+    "sandbox.enabled має бути true": sandbox.get("enabled") is True,
+    "sandbox.allowUnsandboxedCommands має бути false": sandbox.get("allowUnsandboxedCommands") is False,
+    "sandbox.failIfUnavailable має бути true": sandbox.get("failIfUnavailable") is True,
+    "sandbox.network.allowedDomains має бути порожнім": network.get("allowedDomains") == [],
+    "sandbox.network.strictAllowlist має бути true": network.get("strictAllowlist") is True,
+    "CoreSimulator XPC має бути дозволений": "com.apple.CoreSimulator.*" in network.get("allowMachLookup", []),
+    "єдиний виняток sandbox — Scripts/test.sh *": sandbox.get("excludedCommands") == ["Scripts/test.sh *"],
+    "Bash(rsync *) має бути заборонений": "Bash(rsync *)" in deny,
+    "Read(./**/*.pem) має бути заборонений": "Read(./**/*.pem)" in deny,
+    "Read(./**/*.key) має бути заборонений": "Read(./**/*.key)" in deny,
+    "sandbox.filesystem.allowWrite має містити рівно теки Xcode, SwiftLint і SwiftPM": allow_write == [
+        "~/Library/Developer",
+        "~/Library/Caches/SwiftLint",
+        "~/Library/Caches/org.swift.swiftpm",
+        "~/Library/org.swift.swiftpm",
+    ],
+}
+
+for description, ok in required.items():
+    if not ok:
+        problems.append(description)
+
 for problem in problems:
     print(problem)
 PY
 )
-expect "settings.json посилається лише на наявні виконувані хуки" "" "$settings_problems"
+expect "settings.json посилається лише на наявні виконувані хуки й тримає політику sandbox" "" "$settings_problems"
 
 # --- PostToolUse: SwiftLint-хук у тимчасовому проєкті зі справжньою конфігурацією.
 lint_root="$SCRATCH/lint"

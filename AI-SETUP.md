@@ -46,6 +46,7 @@ Rules, skills, commands and subagents are all *instructions to a model*, which c
 
 The project's standing instructions live in `AGENTS.md`, loaded into context at the start of every session.
 It defines the quality bar, the mandatory session-start sequence, domain conventions, the commit format, and an explicit list of things not to do.
+It also states which data may reach the model provider and the expected sandbox mode.
 
 `CLAUDE.md` exists only because Claude Code loads that filename by default: it imports `AGENTS.md` and adds a section about the skills, command, subagent, hooks and settings that exist only under `.claude/`.
 The split exists because Codex and other agents read `AGENTS.md` directly; one canonical rulebook serves every tool, and no rule has to be kept in two copies that would drift apart.
@@ -184,6 +185,24 @@ Two entries are policy rather than convenience.
 
 `.claude/settings.local.json` is git-ignored deliberately.
 Shared team policy belongs in the repository; personal allowances saved with "Yes, don't ask again" do not, because otherwise one developer's convenience on one machine silently becomes everyone's policy.
+
+## 7. Sandbox
+
+The Bash tool runs in a sandbox; the permission lists are the second line, not the only one.
+Allowed commands such as `xcodebuild` execute build phases the agent could edit itself.
+
+The shared policy is the `sandbox` block in `.claude/settings.json`: the sandbox is enabled, unsandboxed retries are forbidden, an unavailable sandbox fails the command, the network allowlist is empty, and only the write paths the build genuinely needs are listed.
+`~/Library/Developer` holds DerivedData and the CoreSimulator device state; `~/Library/Caches/SwiftLint` is the linter cache; the two SwiftPM directories are the package and manifest caches.
+`sandbox.network.allowMachLookup` lists `com.apple.CoreSimulator.*` for the simulator's XPC services.
+
+**The one exception is `Scripts/test.sh *`.** `xcodebuild test` needs a pseudo-terminal, which the macOS sandbox in Claude Code does not provide, so the wrapper is in `sandbox.excludedCommands`.
+The command still passes the permission rules and the `PreToolUse` guard, but its build phases run with the developer's access.
+That is a remaining risk, not a closed boundary: diff review before commit and CI running the same scripts on a clean GitHub runner cover it, and the exception list is kept to this one wrapper.
+
+The sandbox is not a security boundary: Read, Edit and Write, hooks and MCP servers run outside it, and environment variables and the Keychain are not isolated.
+The `permissions.deny` rules for secret reads stay mandatory, and a real boundary is a virtual machine or container without access to the person's keys.
+The `/sandbox` command saves a choice in `.claude/settings.local.json` for one developer; the committed `.claude/settings.json` is the shared policy.
+For Codex, the developer sets `sandbox_mode = "workspace-write"` with the network disabled, and `AGENTS.md` states that expected mode.
 
 ---
 
