@@ -197,6 +197,7 @@ Two of the project scripts are wired in **twice** — as Xcode build phases and 
 | [`Scripts/check-layers.sh`](Scripts/check-layers.sh) | Layer boundaries, plus `--self-test` |
 | [`Scripts/test-hooks.sh`](Scripts/test-hooks.sh) | Proves that every hook and `settings.json` reference blocks what it should and fails closed when SwiftLint is missing |
 | [`.swiftlint.yml`](.swiftlint.yml) | One rule set for the whole project |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Runs the hook tests, layer guard, strict SwiftLint and the full test suite on pushes to `main`, pull requests and manual dispatch, and uploads the test log |
 
 The layer guard ships with `--self-test` on a specific piece of reasoning: a guard that cannot catch a deliberate violation is decoration, and its "passed" means nothing.
 The boundaries matter more than usual here because the project is a single Xcode target, so the compiler does not enforce them — the script is the only automatic protection until the SPM migration.

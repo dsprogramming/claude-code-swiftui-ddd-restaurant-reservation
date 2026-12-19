@@ -10,6 +10,7 @@
 [![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-1575F9)](https://developer.apple.com/xcode/swiftui/)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-agent%20config%20in%20git-D97757)](#-ai-інфраструктура-розробки)
 [![Tests](https://img.shields.io/badge/Swift%20Testing-332%20тести-green)](#-тестування)
+[![CI](https://github.com/dsprogramming/claude-code-swiftui-ddd-restaurant-reservation/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dsprogramming/claude-code-swiftui-ddd-restaurant-reservation/actions/workflows/ci.yml)
 [![Concurrency](https://img.shields.io/badge/strict%20concurrency-complete-success)](docs/03-Architecture.md#8-concurrency)
 [![ADR](https://img.shields.io/badge/ADR-51-7B5EA7)](docs/03-Architecture.md#12-architecture-decision-records)
 [![Dependencies](https://img.shields.io/badge/залежності-0-brightgreen)](#-застосунок-і-стек)
@@ -39,6 +40,7 @@
 - [**🏛 Архітектура**](#-архітектура)
 - [**📱 Застосунок і стек**](#-застосунок-і-стек)
 - [**🚀 Як запустити**](#-як-запустити)
+- [**CI на GitHub Actions**](#ci-на-github-actions)
 - [**🗂 Структура репозиторію**](#-структура-репозиторію)
 - [**📚 Документація**](#-документація)
 - [**📊 Статус**](#-статус)
@@ -348,10 +350,10 @@ claude -p "Прожени Scripts/check-layers.sh і поясни кожне п�
 | Прогалина | Наслідок | Погашення |
 |---|---|---|
 | **Тест-планів немає** (`.xctestplan`) | Немає розділення suite-ів, конфігурації повторних прогонів, sanitizer-прогонів | не заплановано окремим кроком |
-| **Покриття не збирається** — `ENABLE_CODE_COVERAGE` не задано, `Scripts/test.sh` його не рахує | Відмова від *цілі* перетворилась на відмову від *вимірювання*: артефакту немає зовсім | [крок 22](docs/05-Development-Plan.md#крок-22--ci) публікує `.xcresult` |
+| **Покриття не збирається** — `ENABLE_CODE_COVERAGE` не задано, `Scripts/test.sh` його не рахує | Відмова від *цілі* перетворилась на відмову від *вимірювання*: артефакту немає зовсім | відкрито: CI публікує лог тестів, а не `.xcresult` і не покриття |
 | **2 UI-тести на 4 екрани** — smoke і наскрізний флоу бронювання зі скасуванням | Немає UI-перевірок станів помилки, порожнього стану, валідації форми, Dynamic Type | — |
 | **Мутаційні прогони ручні** | `dod-check` читає логи, які хтось зробив; які саме мутації проганялись — не записано | — |
-| **CI немає** — дисципліна тримається на пам'яті автора | Регресія лінтера чи меж шарів помічається не одразу | [крок 22](docs/05-Development-Plan.md#крок-22--ci), борг [№4](docs/05-Development-Plan.md#реєстр-технічного-боргу) |
+| **CI не покриває iOS 18 окремо й не кешує збірку** — job `Gate` іде на вибраному runner з одним симулятором | Немає автоматичного прогону на мінімальній iOS; холодний `xcodebuild` щоразу починає з нуля | [крок 22](docs/05-Development-Plan.md#крок-22--ci) |
 | **Превʼю не перевіряються автоматично** | Зміна токена, що переповнює картку при `accessibility3`, лишає всі тести зеленими | борг [№11](docs/05-Development-Plan.md#реєстр-технічного-боргу), звужено на кроці 20 |
 
 Запуск набору — [розділ «Як запустити»](#-як-запустити).
@@ -420,7 +422,7 @@ DI — constructor injection на всіх рівнях з єдиним Composit
 
 ## 🚀 Як запустити
 
-Потрібні Xcode 16+ і симулятор iPhone 17. SwiftLint — опційно, але без нього збірка попередить.
+Потрібні Xcode 16+ і симулятор iPhone 17 (або інший, заданий `TEST_DEVICE`). SwiftLint 0.59.1 — обов'язковий для build phase, лінтера й тестів хуків.
 
 **1. Клонувати й відкрити:**
 
@@ -450,6 +452,7 @@ Scripts/test.sh
 > Скрипт фіксує симулятор, вимикає паралельні клони й пише повний вивід у лог, шлях до якого друкує наприкінці.
 > Голий `xcodebuild test` лишає вибір симулятора за тим, хто запускав, і дає падіння симулятора, яке легко сплутати з падінням тесту.
 > Аргументи проходять наскрізь: `Scripts/test.sh --clean`, `Scripts/test.sh -only-testing:… -test-iterations 100`.
+> `TEST_DEVICE=iPhone 16 Scripts/test.sh` перекриває симулятор за замовчуванням (`iPhone 17`); так CI на `macos-15` бере `iPhone 16`.
 
 **4. Лінтер** (під `--strict` будь-яке зауваження блокує):
 
@@ -478,6 +481,23 @@ Scripts/test-hooks.sh
 
 ---
 
+## CI на GitHub Actions
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) запускається на push у `main`, на кожен pull request і вручну (`workflow_dispatch`).
+
+Єдиний job `Gate` на macOS:
+
+- показує версії Xcode і Swift та доступні iPhone-симулятори;
+- встановлює SwiftLint 0.59.1 із перевіркою SHA-256 завантаженого архіву;
+- запускає `swiftlint lint --strict`, `Scripts/test-hooks.sh`, `Scripts/check-layers.sh --self-test` і `Scripts/check-layers.sh`;
+- запускає `Scripts/test.sh` із `SWIFT_TREAT_WARNINGS_AS_ERRORS=YES`;
+- завжди завантажує лог тестів як артефакт `test-log`.
+
+Ручний запуск дає вибір runner: `macos-latest` (актуальний Xcode, `TEST_DEVICE=iPhone 17`) або `macos-15` (Xcode 16.4, `TEST_DEVICE=iPhone 16`).
+Окремої збірки на iOS 18 і кешування DerivedData ще немає — це відкриті пункти [кроку 22](docs/05-Development-Plan.md#крок-22--ci).
+
+---
+
 ## 🗂 Структура репозиторію
 
 ```
@@ -489,6 +509,7 @@ Scripts/test-hooks.sh
 │   ├── commands/next-step.md           #   Команда /next-step — головний робочий цикл
 │   ├── hooks/                          #   PreToolUse: guard Bash · PostToolUse: SwiftLint · Stop: вартовий меж
 │   └── settings.json                   #   Політика дозволів і підключення хуків
+├── .github/workflows/ci.yml            # 🔁 GitHub Actions: job Gate — хуки, межі, лінтер, тести
 ├── RestaurantReservation/              # Код застосунку
 │   ├── Domain/                         # Ядро: тільки Foundation, синхронне, без побічних ефектів
 │   │   ├── Entities/                   #   Restaurant, Reservation, DiningTable
@@ -512,7 +533,7 @@ Scripts/test-hooks.sh
 │   └── Localizable.xcstrings           # Усі показувані рядки, жодного літерала в коді
 ├── RestaurantReservationTests/         # 🧪 Swift Testing: Domain, Application, Infrastructure, Presentation, TestSupport
 ├── RestaurantReservationUITests/       # 🧪 XCUITest: smoke-запуск і наскрізний флоу бронювання
-├── Scripts/                            # 🔧 test.sh, check-layers.sh — виконавці правил
+├── Scripts/                            # 🔧 test.sh, check-layers.sh, test-hooks.sh — виконавці правил
 ├── docs/                               # 📚 Уся документація (дерево нижче)
 ├── AGENTS.md                           # 📜 Правила проєкту для будь-якого агента
 ├── CLAUDE.md                           # 🔌 Імпорт AGENTS.md і лише Claude-специфічне
@@ -656,7 +677,7 @@ docs/
 **Ще не зроблено**
 
 - [Крок 21 — Міграція на SPM](docs/05-Development-Plan.md#крок-21--міграція-на-spm)
-- [Крок 22 — CI](docs/05-Development-Plan.md#крок-22--ci)
+- [Крок 22 — решта критеріїв CI](docs/05-Development-Plan.md#крок-22--ci)
 
 </details>
 
@@ -664,16 +685,17 @@ docs/
 
 ## 📊 Статус
 
-**Версія 0.1** — виконано кроки 0–20 з 23.
+**Версія 0.1** — виконано кроки 0–20; CI доданий окремо, крок 21 (SPM) і решта критеріїв кроку 22 відкриті.
 
 | | |
 |---|---|
 | ✅ Агентна конфігурація: правила, 2 скіли, команда, субагент, 3 хуки, політика дозволів | Готово |
+| ✅ [CI на GitHub Actions](.github/workflows/ci.yml) — job `Gate`: хуки, вартовий, SwiftLint 0.59.1, тести й лог-артефакт | Готово |
 | ✅ Домен, Application, Infrastructure, усі 4 екрани | Готово |
 | ✅ 332 тести в 45 сюїтах, збірка без жодного warning у strict concurrency | Готово |
 | ✅ 51 ADR, реєстр технічного боргу з 17 рядків | Готово |
 | ⬜ [Крок 21 — міграція на SPM](docs/05-Development-Plan.md#крок-21--міграція-на-spm) | Межі шарів стане тримати компілятор, а не скрипт |
-| ⬜ [Крок 22 — CI](docs/05-Development-Plan.md#крок-22--ci) | Збірка, тести, лінтер і вартовий на кожен push; публікація `.xcresult` |
+| ⬜ [Крок 22 — решта критеріїв CI](docs/05-Development-Plan.md#крок-22--ci) | iOS 18, кеш збірки, `.xcresult`, захист `main` |
 
 Один крок = один коміт із префіксом `step-NN:`.
 Повідомлення пояснює **чому**, а не **що**: `git diff` показує, що змінилось, а коміт має пояснити, якої проблеми це рішення уникає.

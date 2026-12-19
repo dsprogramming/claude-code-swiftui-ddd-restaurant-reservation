@@ -20,13 +20,14 @@
 #   Scripts/test.sh --clean                            з попереднім clean (для перевірки попереджень)
 #   Scripts/test.sh --log <шлях>                       інший файл логу
 #   Scripts/test.sh -only-testing:Target/Suite ...     будь-які аргументи xcodebuild далі
+#   TEST_DEVICE="iPhone 16" Scripts/test.sh            інший симулятор, коли iPhone 17 немає на runner
 
 set -uo pipefail
 
 ROOT="${SRCROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 PROJECT="$ROOT/RestaurantReservation.xcodeproj"
 SCHEME="RestaurantReservation"
-SIMULATOR="iPhone 17"
+SIMULATOR="${TEST_DEVICE:-iPhone 17}"
 
 CLEAN=0
 LOG="${TMPDIR:-/tmp}/RestaurantReservation-tests.log"

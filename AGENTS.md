@@ -65,7 +65,7 @@ xcodebuild -project RestaurantReservation.xcodeproj -scheme RestaurantReservatio
 Scripts/test.sh
 ```
 
-Він фіксує симулятор (`iPhone 17`), вимикає паралельні клони й пише повний вивід у лог, шлях до якого друкує наприкінці.
+Він фіксує симулятор (`iPhone 17`; `TEST_DEVICE` перекриває ім'я, наприклад `iPhone 16` на `macos-15`), вимикає паралельні клони й пише повний вивід у лог, шлях до якого друкує наприкінці.
 Голий `xcodebuild test` лишає вибір симулятора за тим, хто запускав, і змушує повторювати прогін заради іншого `grep`.
 Аргументи проходять наскрізь: `Scripts/test.sh --clean`, `Scripts/test.sh -only-testing:… -test-iterations 100`.
 
@@ -94,6 +94,8 @@ Scripts/test-hooks.sh
 ```
 
 Вони передають кожному хуку JSON, який надіслав би Claude Code, і в тимчасовому дереві перевіряють, що заборонене блокується, дозволене проходить, а `settings.json` посилається лише на наявні виконувані файли ([04-Testing, §11](docs/04-Testing.md#11-тести-агентської-інфраструктури)).
+
+Той самий набір виконує GitHub Actions у job `Gate` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ## Коміти
 
