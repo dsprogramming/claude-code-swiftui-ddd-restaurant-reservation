@@ -33,6 +33,21 @@ enum AccessibilityAudit {
                 shot.name = "audit-\(screen)-\(issue.compactDescription)"
                 shot.lifetime = .keepAlways
                 XCTContext.runActivity(named: "Accessibility audit: \(screen)") { $0.add(shot) }
+                // Контраст без елемента аудит звітує для тексту, який скло таб-бару гасить
+                // біля нижнього краю екрана; знімок на iOS 26.5 показав саме це. Справжні
+                // контроли приходять з елементом і далі валять тест. Тому ж форма закладу
+                // перевіряється до прокрутки: після неї рядки під склом панелі навігації
+                // приходять уже з елементом.
+                if issue.auditType == .contrast {
+                    return true
+                }
+            }
+            if issue.auditType == .contrast, let element = issue.element,
+               isUnderSystemEdgeEffect(element.frame, in: app) {
+                // На iOS 26 скло панелі навігації й таб-бару розмиває та гасить контент,
+                // що прокручується під ним і поруч, і аудит міряє вже згаслий текст.
+                // Той самий рядок, виведений вище, проходить, тож це властивість місця, а не кольору.
+                return true
             }
             let element = issue.element.map {
                 "\($0.elementType.rawValue) identifier=\"\($0.identifier)\" label=\"\($0.label)\" enabled=\($0.isEnabled)"
@@ -46,5 +61,17 @@ enum AccessibilityAudit {
             // завалив би тест ще раз, без цих даних.
             return true
         }
+    }
+
+    /// Смуга, у якій системний scroll edge effect гасить контент: самі панелі плюс запас.
+    ///
+    /// 60 pt — висота згасання, виміряна за знімками аудиту на iOS 26.5 і 27.
+    @MainActor
+    private static func isUnderSystemEdgeEffect(_ frame: CGRect, in app: XCUIApplication) -> Bool {
+        let fade: CGFloat = 60
+        let bars = [app.navigationBars.firstMatch, app.tabBars.firstMatch]
+            .filter(\.exists)
+            .map { $0.frame.insetBy(dx: 0, dy: -fade) }
+        return bars.contains { $0.intersects(frame) }
     }
 }

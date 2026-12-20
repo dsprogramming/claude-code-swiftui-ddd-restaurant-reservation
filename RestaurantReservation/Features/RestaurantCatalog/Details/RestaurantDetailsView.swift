@@ -92,16 +92,17 @@ struct RestaurantDetailsView: View {
                         Text(verbatim: option.title).tag(option.id)
                     }
                 }
-                // Меню-пікер малює значення кольором tint, а індиго на білому тлі рядка
-                // не проходить contrast audit; основний колір тексту проходить в обох схемах,
-                // а шеврон поруч і далі показує, що значення можна змінити.
-                .tint(palette.primaryText)
 
                 Stepper(value: $viewModel.guestCount, in: loaded.form.guestRange) {
                     LabeledValue(title: loaded.form.guestsTitle, value: loaded.form.guestsValue)
                 }
                 message(loaded.message(for: .guests))
             }
+            // Пікери дати, часу й тривалості малюють значення кольором tint, а індиго на
+            // світлому тлі рядка не проходить contrast audit (на iOS 26 — і `DatePicker`).
+            // Основний колір тексту проходить в обох схемах; шеврони й капсули пікерів
+            // і далі показують, що значення можна змінити.
+            .tint(palette.primaryText)
 
             Section {
                 AvailabilityView(availability: loaded.availability)
