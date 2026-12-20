@@ -652,7 +652,7 @@ Composition Root підставляє в нього `appRouter.showReservation`.
 | Список ресторанів | `NavigationStack(path:)`, `.task`, `List`, стани loading/empty/error, `.refreshable` |
 | Деталі + форма | `@Bindable`, `DatePicker`, `Stepper`, `Picker`, валідація в реальному часі, `.animation(value:)` |
 | Список бронювань | секції, `.swipeActions`, `.confirmationDialog`, анімовані переходи між секціями |
-| Деталі бронювання | `.toolbar`, `.alert`, `.sensoryFeedback`, зникнення дії за станом |
+| Деталі бронювання | `.alert`, `.sensoryFeedback`, повноширинна destructive-кнопка у формі, зникнення дії за станом |
 | Наскрізне | `@Observable` + `@State`, `@Entry`, `ViewModifier`, `ButtonStyle`, `#Preview` з fake use cases, Dynamic Type, dark mode |
 
 ---

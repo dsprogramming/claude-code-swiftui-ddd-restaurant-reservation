@@ -28,19 +28,20 @@ struct StatusChip: View {
 
         return Label {
             Text(verbatim: title)
+                .foregroundStyle(palette.primaryText)
         } icon: {
             Image(systemName: style.symbolName)
-                .foregroundStyle(style.tint)
+                .foregroundStyle(palette.primaryText)
                 // Символ підсилює заголовок, а не додає до нього: озвучувати обидва означає
                 // прочитати той самий факт двічі.
                 .accessibilityHidden(true)
         }
         .labelStyle(.titleAndIcon)
         .font(typography.chip)
-        .foregroundStyle(palette.primaryText)
         .padding(.horizontal, spacing.small)
         .padding(.vertical, spacing.extraSmall)
-        .background(style.tint.opacity(0.18), in: Capsule())
+        .background(palette.surface, in: Capsule())
+        .overlay(Capsule().stroke(style.tint, lineWidth: 1))
     }
 }
 

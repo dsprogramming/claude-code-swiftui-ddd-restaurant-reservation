@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Кольори за роллю в інтерфейсі.
 ///
@@ -23,6 +24,14 @@ struct Palette: Sendable {
 
     /// Другорядний текст: підписи, пояснення.
     let secondaryText: Color
+
+    /// Текст руйнівної дії: червоний, але з контрастом не нижче 4.5:1 на поверхні.
+    ///
+    /// Системний `systemRed` у світлій схемі дає лише 3.55:1 на білому, тому роль
+    /// використовує власну динамічну пару: #B3261E у світлій схемі (6.54:1 на білому)
+    /// і #FF453A у темній (4.99:1 на `secondarySystemGroupedBackground`).
+    /// Значення живе тут, а не в кнопці, щоб контраст перевірявся разом із рештою палітри.
+    let destructiveText: Color
 
     /// Розділювачі.
     let separator: Color
@@ -76,9 +85,14 @@ struct Palette: Sendable {
         screenBackground: Color(.systemGroupedBackground),
         surface: Color(.secondarySystemGroupedBackground),
         primaryText: Color(.label),
-        secondaryText: Color(.secondaryLabel),
+        secondaryText: Color.primary.opacity(0.8),
+        destructiveText: Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 1, green: 69.0 / 255.0, blue: 58.0 / 255.0, alpha: 1)
+                : UIColor(red: 179.0 / 255.0, green: 38.0 / 255.0, blue: 30.0 / 255.0, alpha: 1)
+        }),
         separator: Color(.separator),
-        accent: .accentColor,
+        accent: Color(.systemIndigo),
         onAccent: .white,
         // Символи різняться формою, а не лише кольором: два тони, розрізнені тільки відтінком,
         // зливаються у відтінках сірого й при дальтонізмі — ADR-26.

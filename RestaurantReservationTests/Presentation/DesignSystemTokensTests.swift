@@ -78,6 +78,7 @@ private extension Palette {
             surface: color,
             primaryText: primaryText,
             secondaryText: secondaryText,
+            destructiveText: destructiveText,
             separator: separator,
             accent: accent,
             onAccent: onAccent,

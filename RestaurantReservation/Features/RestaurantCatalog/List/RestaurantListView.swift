@@ -99,6 +99,7 @@ private struct RestaurantRow: View {
     @Environment(\.spacing) private var spacing
     @Environment(\.typography) private var typography
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Card {
@@ -110,19 +111,20 @@ private struct RestaurantRow: View {
                 .font(typography.rowDetail)
                 .foregroundStyle(palette.secondaryText)
 
-            // Годинник і бейдж стоять поруч, доки вміщаються, і одне під одним, коли ні.
-            // При `accessibility3` горизонтальний варіант обрізав би або розклад, або
-            // бейдж — а це рівно та половина вимоги до Dynamic Type, яку неможливо
-            // перевірити тестом, тому вона вирішена розкладкою, а не оком.
-            ViewThatFits(in: .horizontal) {
+            // Годинник і бейдж стоять поруч на звичайних розмірах і одне під одним на
+            // accessibility-розмірах: там горизонтальний варіант обрізав би або розклад,
+            // або бейдж. Перемикаємось за `dynamicTypeSize`, а не через `ViewThatFits`:
+            // accessibility audit XCUITest позначає дітей `ViewThatFits` як такі, що
+            // підтримують Dynamic Type лише частково, навіть коли шрифт — системний стиль.
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: spacing.small) {
+                    hours
+                    StatusChip(title: row.openTitle, tone: row.openTone)
+                }
+            } else {
                 HStack(spacing: spacing.small) {
                     hours
                     Spacer(minLength: spacing.small)
-                    StatusChip(title: row.openTitle, tone: row.openTone)
-                }
-
-                VStack(alignment: .leading, spacing: spacing.small) {
-                    hours
                     StatusChip(title: row.openTitle, tone: row.openTone)
                 }
             }

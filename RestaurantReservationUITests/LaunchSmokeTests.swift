@@ -9,10 +9,17 @@ import XCTest
 /// XCTest тут, а не Swift Testing, бо UI-тести ним поки не покриваються (ADR-11).
 final class LaunchSmokeTests: XCTestCase {
     @MainActor
-    func testApplicationLaunchesAndStaysInForeground() {
+    func testApplicationLaunchesAndStaysInForeground() throws {
         let app = XCUIApplication()
         app.launch()
 
         XCTAssertEqual(app.state, .runningForeground)
+
+        let firstCard = app.buttons["catalog.list.row"].firstMatch
+        XCTAssertTrue(
+            firstCard.waitForExistence(timeout: 5),
+            "застосунок не показав список закладів"
+        )
+        try AccessibilityAudit.perform(on: app, screen: "список закладів")
     }
 }

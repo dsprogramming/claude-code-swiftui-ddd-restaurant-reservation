@@ -29,29 +29,30 @@ final class ReservationFlowUITests: XCTestCase {
     private static let timeout: TimeInterval = 5
 
     @MainActor
-    func testBookingAndCancellationFlow() {
+    func testBookingAndCancellationFlow() throws {
         let app = XCUIApplication()
         // Без цього аргументу застосунок бере системний час, і сценарій ламався б залежно
         // від дати запуску: слот за замовчуванням опинявся б поза розкладом закладу.
         app.launchArguments = [Self.uiTestingArgument]
         app.launch()
 
-        openFirstRestaurant(in: app)
-        bookDefaultSlot(in: app)
-        cancelReservationFromDetails(in: app)
-        assertReservationMovedToHistory(in: app)
+        try openFirstRestaurant(in: app)
+        try bookDefaultSlot(in: app)
+        try cancelReservationFromDetails(in: app)
+        try assertReservationMovedToHistory(in: app)
     }
 
     // MARK: - Кроки сценарію
 
     @MainActor
-    private func openFirstRestaurant(in app: XCUIApplication) {
+    private func openFirstRestaurant(in app: XCUIApplication) throws {
         let card = app.buttons["catalog.list.row"].firstMatch
 
         XCTAssertTrue(
             card.waitForExistence(timeout: Self.timeout),
             "список закладів не показав жодної картки"
         )
+        try AccessibilityAudit.perform(on: app, screen: "список закладів")
         card.tap()
     }
 
@@ -62,8 +63,16 @@ final class ReservationFlowUITests: XCTestCase {
     /// активна лише при `.available`, тобто після того, як доступність порахована
     /// з паузою debounce.
     @MainActor
-    private func bookDefaultSlot(in app: XCUIApplication) {
+    private func bookDefaultSlot(in app: XCUIApplication) throws {
         let book = app.buttons["catalog.details.book"]
+
+        // Аудит до прокрутки: після неї рядки розкладу заходять під скляну панель навігації,
+        // і аудит звітує контраст розмитого тексту за склом без елемента — це хибна знахідка.
+        XCTAssertTrue(
+            app.navigationBars.firstMatch.waitForExistence(timeout: Self.timeout),
+            "деталі закладу не відкрились"
+        )
+        try AccessibilityAudit.perform(on: app, screen: "форма закладу")
 
         XCTAssertTrue(
             scrollUntilHittable(book, in: app),
@@ -77,13 +86,14 @@ final class ReservationFlowUITests: XCTestCase {
     }
 
     @MainActor
-    private func cancelReservationFromDetails(in app: XCUIApplication) {
+    private func cancelReservationFromDetails(in app: XCUIApplication) throws {
         let cancel = app.buttons["reservations.details.cancel"]
 
         XCTAssertTrue(
             cancel.waitForExistence(timeout: Self.timeout),
             "після бронювання не відкрились деталі з дією скасування"
         )
+        try AccessibilityAudit.perform(on: app, screen: "деталі бронювання")
         cancel.tap()
 
         // `.firstMatch`, бо діалог підтвердження дає два входження однієї кнопки:
@@ -105,7 +115,7 @@ final class ReservationFlowUITests: XCTestCase {
     }
 
     @MainActor
-    private func assertReservationMovedToHistory(in app: XCUIApplication) {
+    private func assertReservationMovedToHistory(in app: XCUIApplication) throws {
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         let history = app.staticTexts["reservations.list.section.history"]
@@ -117,6 +127,7 @@ final class ReservationFlowUITests: XCTestCase {
             app.staticTexts["reservations.list.section.active"].exists,
             "секція активних лишилась, хоча активних бронювань більше немає"
         )
+        try AccessibilityAudit.perform(on: app, screen: "список бронювань")
     }
 
     // MARK: - Допоміжне

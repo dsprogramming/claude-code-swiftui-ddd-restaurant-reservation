@@ -12,6 +12,7 @@ struct RestaurantDetailsView: View {
     @State private var viewModel: RestaurantDetailsViewModel
 
     @Environment(\.palette) private var palette
+    @Environment(\.typography) private var typography
 
     /// `@autoclosure` з тієї самої причини, що на списку: `State(wrappedValue:)` бере значення
     /// лише при першому створенні View, а звичайний параметр будував би ViewModel при кожній
@@ -63,13 +64,15 @@ struct RestaurantDetailsView: View {
                 RestaurantHeader(name: loaded.name, address: loaded.address)
             }
 
-            Section(loaded.scheduleTitle) {
+            Section {
                 ForEach(loaded.schedule) { row in
                     ScheduleRowView(row: row)
                 }
+            } header: {
+                sectionHeader(loaded.scheduleTitle)
             }
 
-            Section(loaded.form.title) {
+            Section {
                 DatePicker(
                     loaded.form.dateTitle,
                     selection: $viewModel.date,
@@ -89,6 +92,10 @@ struct RestaurantDetailsView: View {
                         Text(verbatim: option.title).tag(option.id)
                     }
                 }
+                // Меню-пікер малює значення кольором tint, а індиго на білому тлі рядка
+                // не проходить contrast audit; основний колір тексту проходить в обох схемах,
+                // а шеврон поруч і далі показує, що значення можна змінити.
+                .tint(palette.primaryText)
 
                 Stepper(value: $viewModel.guestCount, in: loaded.form.guestRange) {
                     LabeledValue(title: loaded.form.guestsTitle, value: loaded.form.guestsValue)
@@ -105,6 +112,8 @@ struct RestaurantDetailsView: View {
                 // **стане** натискною ([ADR-50](../../../../docs/03-Architecture.md)).
                 action(loaded.action)
                     .accessibilityIdentifier(AccessibilityID.book)
+            } header: {
+                sectionHeader(loaded.form.title)
             }
         }
         // Обидва `DatePicker` показують і читають стінний час **закладу**: користувач обирає
@@ -116,6 +125,15 @@ struct RestaurantDetailsView: View {
         // Зміна доступності анімується, бо рядок під формою з'являється й зникає: без анімації
         // висота секції стрибає, і користувач не бачить, що саме змінилося.
         .animation(.easeOut(duration: 0.2), value: loaded.availability)
+    }
+
+    /// Власний заголовок секції, бо системний бере `secondaryLabel`, який не проходить
+    /// contrast audit для дрібного тексту; тут — токен із уже перевіреним контрастом.
+    private func sectionHeader(_ title: String) -> some View {
+        Text(verbatim: title)
+            .font(typography.caption)
+            .foregroundStyle(palette.secondaryText)
+            .textCase(nil)
     }
 
     @ViewBuilder

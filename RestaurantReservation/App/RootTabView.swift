@@ -18,6 +18,8 @@ struct RootTabView: View {
     let catalog: RestaurantCatalogFactory
     let reservations: ReservationsFactory
 
+    @Environment(\.palette) private var palette
+
     /// Число на бейджі. Приходить окремим об'єктом, бо пише в нього фіча, а читає ця View,
     /// і зустрічаються вони в Composition Root ([ADR-44](../../docs/03-Architecture.md)).
     let badge: ReservationsBadge
@@ -55,6 +57,9 @@ struct RootTabView: View {
             // порожній кружечок над вкладкою повідомляв би про відсутність новин.
             .badge(badge.activeCount)
         }
+        // Той самий контрастний акцент, що й у головної кнопки: системний accentColor
+        // не проходить contrast audit для дрібного тексту на світлому тлі.
+        .tint(palette.accent)
     }
 
     /// Проксі-`Binding`, що пропускає вибір вкладки через `AppRouter`.

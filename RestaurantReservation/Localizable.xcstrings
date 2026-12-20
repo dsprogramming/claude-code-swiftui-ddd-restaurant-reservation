@@ -542,7 +542,7 @@
       }
     },
     "reservations.details.cancel" : {
-      "comment" : "Кнопка в панелі навігації на екрані деталей; є лише для активного бронювання.",
+      "comment" : "Кнопка скасування на екрані деталей; є лише для активного бронювання.",
       "extractionState" : "manual",
       "localizations" : {
         "uk" : {
@@ -638,7 +638,7 @@
       }
     },
     "reservations.details.cancel.inProgress" : {
-      "comment" : "Підпис індикатора в панелі навігації, доки триває скасування.",
+      "comment" : "Підпис індикатора на екрані деталей, доки триває скасування.",
       "extractionState" : "manual",
       "localizations" : {
         "uk" : {

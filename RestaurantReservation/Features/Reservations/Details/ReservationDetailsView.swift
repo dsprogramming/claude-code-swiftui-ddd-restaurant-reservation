@@ -17,6 +17,7 @@ struct ReservationDetailsView: View {
 
     @Environment(\.spacing) private var spacing
     @Environment(\.palette) private var palette
+    @Environment(\.typography) private var typography
 
     /// `@autoclosure` з тієї самої причини, що на трьох попередніх екранах:
     /// `State(wrappedValue:)` бере значення лише при першому створенні View, а звичайний
@@ -38,7 +39,6 @@ struct ReservationDetailsView: View {
             // бо така задача переживе екран (розділ 8), тому вона лише зсуває токен.
             .task(id: self.viewModel.reloadToken) { await self.viewModel.onAppear() }
             .task(id: self.viewModel.cancellationToken) { await self.viewModel.performCancellation() }
-            .toolbar { cancelToolbarItem }
             .confirmationDialog(
                 Text(verbatim: confirmation?.title ?? ""),
                 isPresented: $viewModel.pendingConfirmation.isPresent,
@@ -107,39 +107,47 @@ struct ReservationDetailsView: View {
                     TimeZoneNote(text: note)
                 }
             }
+
+            if let cancelAction = loaded.cancelAction {
+                Section {
+                    cancelButton(for: cancelAction)
+                }
+            }
         }
         .scrollContentBackground(.hidden)
-        // Зміна статусу анімується, бо разом із ним зникає кнопка в панелі: без анімації
+        // Зміна статусу анімується, бо разом із ним зникає кнопка скасування: без анімації
         // скасування виглядає як миттєва підміна екрана.
         .animation(.easeOut(duration: 0.2), value: loaded)
     }
 
     /// Дії немає взагалі, якщо бронювання неактивне — а не задизейбленої кнопки:
     /// та обіцяла б дію, якої правило BR-11 не дозволить ніколи.
-    @ToolbarContentBuilder
-    private var cancelToolbarItem: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            switch cancelAction {
-            case .enabled(let title):
-                Button(title, role: .destructive) { viewModel.didRequestCancellation() }
-                    .accessibilityIdentifier(AccessibilityID.cancel)
-
-            case .inProgress(let title):
-                // Кнопка замінюється індикатором, а не лишається натискною: друга команда
-                // на те саме бронювання дала б відмову «вже скасоване» замість результату.
-                // Підпис не малюється, але озвучується: голий індикатор VoiceOver читає
-                // як «виконується» й не каже, що саме, — а зникла кнопка вже змінила екран.
-                ProgressView()
-                    .accessibilityLabel(Text(verbatim: title))
-
-            case nil:
-                EmptyView()
+    @ViewBuilder
+    private func cancelButton(for action: ReservationDetailsViewState.CancelAction) -> some View {
+        switch action {
+        case .enabled(let title):
+            Button(role: .destructive) {
+                viewModel.didRequestCancellation()
+            } label: {
+                Text(verbatim: title)
+                    .font(typography.buttonTitle)
+                    .foregroundStyle(palette.destructiveText)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, spacing.medium)
+                    .contentShape(Rectangle())
             }
-        }
-    }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.cancel)
 
-    private var cancelAction: ReservationDetailsViewState.CancelAction? {
-        loadedContent?.cancelAction
+        case .inProgress(let title):
+            // Кнопка замінюється індикатором, а не лишається натискною: друга команда
+            // на те саме бронювання дала б відмову «вже скасоване» замість результату.
+            // Підпис не малюється, але озвучується: голий індикатор VoiceOver читає
+            // як «виконується» й не каже, що саме, — а зникла кнопка вже змінила екран.
+            ProgressView()
+                .accessibilityLabel(Text(verbatim: title))
+                .frame(maxWidth: .infinity)
+        }
     }
 
     private var confirmation: ReservationDetailsViewState.Confirmation? {
@@ -160,7 +168,7 @@ struct ReservationDetailsView: View {
 /// ([ADR-50](../../../../docs/03-Architecture.md)).
 ///
 /// Ідентифікатор має лише **активна** дія скасування: індикатор на час роботи й
-/// відсутність дії для неактивного бронювання — це різні стани панелі, і сценарій
+/// відсутність дії для неактивного бронювання — це різні стани екрана, і сценарій
 /// перевіряє саме те, що після скасування адресувати більше нічого.
 private enum AccessibilityID {
     static let cancel = "reservations.details.cancel"
@@ -300,12 +308,12 @@ private enum ReservationDetailsPreview {
         }
     }
 
-    /// Активне бронювання: єдиний стан, у якому в панелі є дія скасування.
+    /// Активне бронювання: єдиний стан, у якому на екрані є дія скасування.
     static var active: PreviewGetReservationDetailsUseCase.Outcome {
         outcome(cancelled: false)
     }
 
-    /// Скасоване: той самий екран без кнопки в панелі — саме та різниця, заради якої
+    /// Скасоване: той самий екран без кнопки скасування — саме та різниця, заради якої
     /// вимога [ТЗ, розділ 3.5](../../../../docs/01-Specification.md) написана окремим рядком.
     static var cancelled: PreviewGetReservationDetailsUseCase.Outcome {
         outcome(cancelled: true)

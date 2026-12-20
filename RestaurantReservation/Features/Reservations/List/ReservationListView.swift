@@ -161,6 +161,7 @@ private struct ReservationRow: View {
     @Environment(\.spacing) private var spacing
     @Environment(\.typography) private var typography
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: spacing.small) {
@@ -180,17 +181,19 @@ private struct ReservationRow: View {
                     .foregroundStyle(palette.secondaryText)
             }
 
-            // Столик, гості й стан вміщаються в рядок, доки вистачає ширини,
-            // і стають стовпчиком, коли ні.
-            ViewThatFits(in: .horizontal) {
+            // Столик, гості й стан вміщаються в рядок на звичайних розмірах і стають
+            // стовпчиком на accessibility-розмірах. Перемикаємось за `dynamicTypeSize`,
+            // а не через `ViewThatFits`: accessibility audit XCUITest позначає дітей
+            // `ViewThatFits` як такі, що підтримують Dynamic Type лише частково.
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: spacing.small) {
+                    details
+                    StatusChip(title: row.statusTitle, tone: row.statusTone)
+                }
+            } else {
                 HStack(spacing: spacing.small) {
                     details
                     Spacer(minLength: spacing.small)
-                    StatusChip(title: row.statusTitle, tone: row.statusTone)
-                }
-
-                VStack(alignment: .leading, spacing: spacing.small) {
-                    details
                     StatusChip(title: row.statusTitle, tone: row.statusTone)
                 }
             }
